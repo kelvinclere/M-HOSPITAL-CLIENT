@@ -1,0 +1,195 @@
+import type { RoleKey } from "@/src/types/platform";
+
+export type BackendRole = "client" | "professional" | "admin" | "super_admin" | "organization_admin";
+
+export type AuthUser = {
+  id: string;
+  email: string;
+  role: BackendRole;
+  status: string;
+  first_name: string;
+  last_name: string;
+  full_name: string;
+  phone_number?: string | null;
+  date_of_birth?: string | null;
+  gender?: string | null;
+  locale: string;
+  time_zone: string;
+  email_verified: boolean;
+  created_at: string;
+  client_profile?: ClientProfile | null;
+  professional_profile?: ProfessionalProfile | null;
+};
+
+export type ClientProfile = {
+  bio?: string | null;
+  location?: string | null;
+  emergency_contact_name?: string | null;
+  emergency_contact_phone?: string | null;
+  emergency_contact_relationship?: string | null;
+};
+
+export type ProfessionalProfile = {
+  id: string;
+  user_id: string;
+  name: string;
+  professional_type: string;
+  verification_status: string;
+  headline?: string | null;
+  bio?: string | null;
+  location?: string | null;
+  languages?: string[];
+  years_experience: number;
+  virtual_fee_cents: number;
+  physical_fee_cents: number;
+  currency: string;
+  session_duration_minutes: number;
+  accepting_clients: boolean;
+  rating_average: number;
+  rating_count: number;
+  license_number?: string;
+  specialties?: Array<{ id: string; name: string; slug: string }>;
+};
+
+export type PendingProfessionalApplication = {
+  user: AuthUser;
+  professional_profile: ProfessionalProfile;
+};
+
+export type VerificationRequest = {
+  id: string;
+  status: "draft" | "submitted" | "approved" | "rejected";
+  documents: Array<Record<string, unknown>>;
+  review_notes?: string | null;
+  submitted_at?: string | null;
+  reviewed_at?: string | null;
+  created_at: string;
+};
+
+export type BackendAppointmentStatus =
+  | "pending_payment"
+  | "confirmed"
+  | "in_progress"
+  | "completed"
+  | "cancelled_by_client"
+  | "cancelled_by_professional"
+  | "declined"
+  | "no_show";
+
+export type BackendSessionMode = "virtual" | "physical";
+
+export type BackendAppointment = {
+  id: string;
+  status: BackendAppointmentStatus;
+  session_mode: BackendSessionMode;
+  starts_at: string;
+  ends_at: string;
+  fee_cents: number;
+  currency: string;
+  location?: string | null;
+  meeting_url?: string | null;
+  client_reason?: string | null;
+  cancellation_reason?: string | null;
+  client: { id: string; name: string };
+  professional: ProfessionalProfile;
+  created_at: string;
+};
+
+export type CreateAppointmentPayload = {
+  professional_profile_id: string;
+  starts_at?: string;
+  session_mode?: BackendSessionMode;
+  client_reason?: string;
+};
+
+export type AuthTokens = {
+  access_token: string;
+  refresh_token: string;
+  expires_in: number;
+  token_type: "Bearer";
+};
+
+export type AuthSession = {
+  user: AuthUser;
+  tokens: AuthTokens;
+};
+
+export type TwoFactorChallenge = {
+  challenge_id: string;
+  expires_at?: string | null;
+  resend_available_at?: string | null;
+  masked_email?: string | null;
+};
+
+export type LoginResponse = AuthSession | TwoFactorChallenge;
+
+export type LoginPayload = {
+  email: string;
+  password: string;
+};
+
+export type VerifyOtpPayload = {
+  challenge_id: string;
+  otp: string;
+};
+
+export type ResendOtpPayload = {
+  challenge_id: string;
+};
+
+export type RegisterPayload = {
+  user: {
+    email: string;
+    password: string;
+    password_confirmation: string;
+    first_name: string;
+    last_name: string;
+    phone_number?: string;
+    date_of_birth?: string;
+    gender?: string;
+    locale?: string;
+    time_zone?: string;
+    role: "client" | "professional";
+  };
+  professional_profile?: {
+    professional_type: "therapist" | "counselor" | "psychologist" | "psychiatrist";
+    license_number: string;
+    headline?: string;
+    bio?: string;
+    location?: string;
+    languages?: string[];
+    years_experience?: number;
+    virtual_fee_cents?: number;
+    physical_fee_cents?: number;
+    currency?: string;
+    session_duration_minutes?: number;
+  };
+};
+
+export type ProfessionalProfileRegistration = NonNullable<RegisterPayload["professional_profile"]>;
+
+export type UpdateProfilePayload = {
+  user?: Partial<Pick<AuthUser, "first_name" | "last_name" | "phone_number" | "date_of_birth" | "gender" | "locale" | "time_zone">>;
+  profile?: Partial<ClientProfile> &
+    Partial<
+      Pick<
+        ProfessionalProfile,
+        | "headline"
+        | "bio"
+        | "location"
+        | "license_number"
+        | "years_experience"
+        | "virtual_fee_cents"
+        | "physical_fee_cents"
+        | "currency"
+        | "session_duration_minutes"
+        | "accepting_clients"
+      >
+    > & { languages?: string[] };
+};
+
+export function roleToDashboardRole(role: BackendRole): RoleKey {
+  if (role === "super_admin") return "admin";
+  if (role === "organization_admin") return "organization";
+  return role;
+}
