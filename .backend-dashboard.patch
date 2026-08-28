@@ -1,0 +1,223 @@
+diff --git a/app/controllers/api/v1/dashboard_controller.rb b/app/controllers/api/v1/dashboard_controller.rb
+index 597725f..df8c872 100644
+--- a/app/controllers/api/v1/dashboard_controller.rb
++++ b/app/controllers/api/v1/dashboard_controller.rb
+@@ -2,16 +2,31 @@ module Api
+   module V1
+     class DashboardController < BaseController
+       def show
+-        case current_user.role
+-        when "professional" then render_data(professional_dashboard)
+-        when "client" then render_data(client_dashboard)
+-        when "admin" then render_data(admin_dashboard)
+-        else render_data({})
+-        end
++        dashboard = case current_user.role
++                    when "professional" then professional_dashboard
++                    when "client" then client_dashboard
++                    when "admin", "super_admin" then admin_dashboard
++                    when "organization_admin" then organization_dashboard
++                    else {}
++                    end
++
++        render_data(base_dashboard.merge(dashboard))
+       end
+ 
+       private
+ 
++      def base_dashboard
++        {
++          role: current_user.role,
++          generated_at: Time.current,
++          unread_notifications: current_user.notifications.unread.count
++        }
++      end
++
+       def client_dashboard
++        appointments = current_user.appointments
+         {
+-          upcoming_appointments: current_user.appointments.upcoming.limit(5).map { |item| appointment_json(item) },
+-          unread_notifications: current_user.notifications.unread.count,
++          upcoming_appointments: appointments.upcoming.limit(5).map { |item| appointment_json(item) },
++          total_sessions: appointments.count,
++          completed_sessions: appointments.completed.count,
++          care_team_size: appointments.distinct.count(:professional_profile_id),
+           unread_messages: Message.joins(:conversation)
+             .where(conversations: { client_id: current_user.id }, read_at: nil)
+             .where.not(sender_id: current_user.id).count
+@@ -21,6 +36,9 @@ module Api
+       def professional_dashboard
+         profile = current_user.professional_profile
+         paid = Payment.paid.joins(:appointment).where(appointments: { professional_profile_id: profile.id })
++        appointments = profile.appointments
++        resolved = appointments.where(status: %i[completed declined cancelled_by_client cancelled_by_professional no_show])
++
+         {
+-          upcoming_appointments: profile.appointments.upcoming.limit(10).map { |item| appointment_json(item) },
+-          total_clients: profile.appointments.completed.distinct.count(:client_id),
+-          completed_sessions: profile.appointments.completed.count,
++          upcoming_appointments: appointments.upcoming.limit(10).map { |item| appointment_json(item) },
++          total_clients: appointments.completed.distinct.count(:client_id),
++          pending_requests: appointments.pending_payment.count,
++          scheduled_sessions: appointments.where(status: %i[confirmed in_progress]).count,
++          completed_sessions: appointments.completed.count,
++          completion_rate: percentage(appointments.completed.count, resolved.count),
+           gross_earnings_cents: paid.sum(:amount_cents),
+           platform_fees_cents: paid.sum(:platform_fee_cents),
+           net_earnings_cents: paid.sum("amount_cents - platform_fee_cents"),
+@@ -32,13 +50,45 @@ module Api
+       end
+ 
+       def admin_dashboard
++        users = User.where(deleted_at: nil)
++        appointments = Appointment.all
++        completed_appointments = appointments.completed.count
++        payment_volume = Payment.paid.sum(:amount_cents)
++
+         {
+-          users: User.where(deleted_at: nil).count,
++          users: users.count,
++          active_users: users.active.count,
++          new_users_last_30_days: users.where(created_at: 30.days.ago..).count,
++          users_by_role: users.group(:role).count.transform_keys do |role|
++            role.is_a?(Integer) ? User.roles.key(role) : role.to_s
++          end,
+           professionals_pending_verification: ProfessionalProfile.pending.count,
+-          appointments: Appointment.count,
+-          completed_appointments: Appointment.completed.count,
+-          payment_volume_cents: Payment.paid.sum(:amount_cents),
++          appointments: appointments.count,
++          appointments_last_30_days: appointments.where(created_at: 30.days.ago..).count,
++          completed_appointments: completed_appointments,
++          completion_rate: percentage(completed_appointments, appointments.count),
++          payment_volume_cents: payment_volume,
+           platform_revenue_cents: Payment.paid.sum(:platform_fee_cents)
+         }
+       end
++
++      def organization_dashboard
++        organizations = current_user.organizations.includes(:organization_memberships).order(:name)
++
++        {
++          organizations: organizations.map do |organization|
++            memberships = organization.organization_memberships
++            {
++              id: organization.id,
++              name: organization.name,
++              status: organization.status,
++              members: memberships.size,
++              managers: memberships.count(&:manager?)
++            }
++          end,
++          total_members: OrganizationMembership.where(organization_id: organizations.select(:id)).distinct.count(:user_id),
++          total_managers: OrganizationMembership.where(organization_id: organizations.select(:id), role: :manager).count
++        }
++      end
++
++      def percentage(part, total)
++        return 0 if total.zero?
++
++        ((part.to_f / total) * 100).round
++      end
+     end
+   end
+ end
+diff --git a/test/integration/dashboard_test.rb b/test/integration/dashboard_test.rb
+new file mode 100644
+index 0000000..93bfe0a
+--- /dev/null
++++ b/test/integration/dashboard_test.rb
+@@ -0,0 +1,99 @@
++require "test_helper"
++
++class DashboardTest < ActionDispatch::IntegrationTest
++  setup do
++    @client = User.create!(
++      email: "dashboard-client@example.com", password: "strong-password",
++      first_name: "Dashboard", last_name: "Client", role: :client
++    )
++    @client.create_client_profile!
++    professional = User.create!(
++      email: "dashboard-doctor@example.com", password: "strong-password",
++      first_name: "Dashboard", last_name: "Doctor", role: :professional
++    )
++    @profile = professional.create_professional_profile!(
++      professional_type: :psychologist, verification_status: :verified,
++      license_number: "DASH-001", virtual_fee_cents: 300_000
++    )
++  end
++
++  test "client dashboard returns live care insights" do
++    create_appointment(status: :completed, starts_at: 1.day.ago)
++    create_appointment(status: :confirmed, starts_at: 1.day.from_now)
++    @client.notifications.create!(kind: "appointment", title: "Care update", body: "Your session is confirmed")
++
++    get "/api/v1/dashboard", headers: access_headers(@client)
++
++    assert_response :success
++    dashboard = response.parsed_body.fetch("data")
++    assert_equal "client", dashboard.fetch("role")
++    assert_equal 2, dashboard.fetch("total_sessions")
++    assert_equal 1, dashboard.fetch("completed_sessions")
++    assert_equal 1, dashboard.fetch("care_team_size")
++    assert_equal 1, dashboard.fetch("unread_notifications")
++    assert_equal 1, dashboard.fetch("upcoming_appointments").length
++    assert dashboard.fetch("generated_at").present?
++  end
++
++  test "super admin dashboard includes operational health metrics" do
++    admin = User.create!(
++      email: "dashboard-admin@example.com", password: "strong-password",
++      first_name: "Dashboard", last_name: "Admin", role: :super_admin
++    )
++    create_appointment(status: :completed, starts_at: 1.day.ago)
++
++    get "/api/v1/dashboard", headers: access_headers(admin)
++
++    assert_response :success
++    dashboard = response.parsed_body.fetch("data")
++    assert_equal "super_admin", dashboard.fetch("role")
++    assert_operator dashboard.fetch("users"), :>=, 3
++    assert_operator dashboard.fetch("active_users"), :>=, 3
++    assert_equal 1, dashboard.fetch("appointments")
++    assert_equal 1, dashboard.fetch("completed_appointments")
++    assert_equal 100, dashboard.fetch("completion_rate")
++  end
++
++  test "organization dashboard exposes membership aggregates without care data" do
++    organization_admin = User.create!(
++      email: "organization-admin@example.com", password: "strong-password",
++      first_name: "Organization", last_name: "Admin", role: :organization_admin
++    )
++    organization = Organization.create!(
++      name: "Wellness Company", slug: "wellness-company", contact_email: "wellness@example.com"
++    )
++    organization.organization_memberships.create!(user: organization_admin, role: :manager)
++    organization.organization_memberships.create!(user: @client, role: :member)
++
++    get "/api/v1/dashboard", headers: access_headers(organization_admin)
++
++    assert_response :success
++    dashboard = response.parsed_body.fetch("data")
++    assert_equal "organization_admin", dashboard.fetch("role")
++    assert_equal 2, dashboard.fetch("total_members")
++    assert_equal 1, dashboard.fetch("total_managers")
++    assert_equal "Wellness Company", dashboard.fetch("organizations").first.fetch("name")
++    assert_not dashboard.key?("appointments")
++  end
++
++  private
++
++  def create_appointment(status:, starts_at:)
++    Appointment.create!(
++      client: @client,
++      professional_profile: @profile,
++      starts_at: starts_at,
++      ends_at: starts_at + 50.minutes,
++      session_mode: :virtual,
++      fee_cents: 300_000,
++      currency: "KES",
++      status: status
++    )
++  end
++end

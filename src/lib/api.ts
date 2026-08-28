@@ -11,6 +11,7 @@ import type {
   VerificationRequest,
   UpdateProfilePayload,
   BackendAppointment,
+  BackendDashboardSummary,
   CreateAppointmentPayload,
   ResendOtpPayload,
   VerifyOtpPayload,
@@ -139,6 +140,12 @@ export const authApi = {
 export const professionalApi = {
   list() {
     return request<ProfessionalProfile[]>("/professionals");
+  },
+};
+
+export const dashboardApi = {
+  show(accessToken: string) {
+    return request<BackendDashboardSummary>("/dashboard", {}, accessToken);
   },
 };
 

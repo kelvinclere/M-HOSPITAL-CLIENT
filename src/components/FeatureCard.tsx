@@ -12,7 +12,7 @@ export function FeatureCard({ feature, icon }: FeatureCardProps) {
     <Card sx={{ height: "100%" }}>
       <CardContent>
         <Stack spacing={2}>
-          <Avatar sx={{ bgcolor: "rgba(0, 109, 119, 0.12)", color: "primary.main" }}>{icon}</Avatar>
+          <Avatar sx={{ bgcolor: "rgba(17, 94, 89, 0.12)", color: "primary.main" }}>{icon}</Avatar>
           <Stack spacing={1}>
             <Typography variant="h5">{feature.title}</Typography>
             <Typography color="text.secondary" sx={{ lineHeight: 1.65 }}>

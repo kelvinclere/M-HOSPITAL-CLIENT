@@ -95,6 +95,48 @@ export type BackendAppointment = {
   created_at: string;
 };
 
+export type DashboardOrganizationSummary = {
+  id: string;
+  name: string;
+  status: string;
+  members: number;
+  managers: number;
+};
+
+export type BackendDashboardSummary = {
+  role: BackendRole;
+  generated_at: string;
+  unread_notifications: number;
+  upcoming_appointments?: BackendAppointment[];
+  unread_messages?: number;
+  total_sessions?: number;
+  completed_sessions?: number;
+  care_team_size?: number;
+  total_clients?: number;
+  pending_requests?: number;
+  scheduled_sessions?: number;
+  completion_rate?: number;
+  gross_earnings_cents?: number;
+  platform_fees_cents?: number;
+  net_earnings_cents?: number;
+  currency?: string;
+  rating_average?: number;
+  rating_count?: number;
+  users?: number;
+  active_users?: number;
+  new_users_last_30_days?: number;
+  users_by_role?: Record<string, number>;
+  appointments?: number;
+  appointments_last_30_days?: number;
+  completed_appointments?: number;
+  professionals_pending_verification?: number;
+  payment_volume_cents?: number;
+  platform_revenue_cents?: number;
+  organizations?: DashboardOrganizationSummary[];
+  total_members?: number;
+  total_managers?: number;
+};
+
 export type CreateAppointmentPayload = {
   professional_profile_id: string;
   starts_at?: string;
@@ -119,6 +161,7 @@ export type TwoFactorChallenge = {
   expires_at?: string | null;
   resend_available_at?: string | null;
   masked_email?: string | null;
+  development_otp?: string | null;
 };
 
 export type LoginResponse = AuthSession | TwoFactorChallenge;

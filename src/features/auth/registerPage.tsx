@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Visibility, VisibilityOff } from "@mui/icons-material";
 import {
   Alert,
@@ -19,6 +19,7 @@ import {
   Tab,
   Tabs,
   TextField,
+  Typography,
 } from "@mui/material";
 import type { SelectChangeEvent } from "@mui/material/Select";
 import { useAuth } from "@/src/features/auth/AuthContext";
@@ -33,7 +34,11 @@ const professionalTypes = [
 
 const languageOptions = ["English", "Swahili", "Kikuyu", "Luo", "French", "Chinese"] as const;
 
-export function RegisterPage() {
+type RegisterPageProps = {
+  onLoginClick?: () => void;
+};
+
+export function RegisterPage({ onLoginClick }: RegisterPageProps) {
   const { error, register } = useAuth();
   const [registerRole, setRegisterRole] = useState<"client" | "professional">("client");
   const [showPassword, setShowPassword] = useState(false);
@@ -99,8 +104,13 @@ export function RegisterPage() {
     }
   }
 
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void handleRegister(new FormData(event.currentTarget));
+  }
+
   return (
-    <Box component="form" action={handleRegister}>
+    <Box component="form" onSubmit={handleSubmit}>
       <Stack spacing={2}>
         {error || formError ? <Alert severity="error">{formError ?? error}</Alert> : null}
 
@@ -246,6 +256,14 @@ export function RegisterPage() {
         <Button type="submit" variant="contained" size="large" disabled={loading}>
           {loading ? "Creating account..." : "Create account"}
         </Button>
+        {onLoginClick ? (
+          <Typography variant="body2" sx={{ color: "text.primary", textAlign: "center" }}>
+            Already have an account?{" "}
+            <Button variant="text" onClick={onLoginClick} sx={{ minHeight: 0, p: 0, verticalAlign: "baseline", fontSize: "inherit", fontWeight: 800 }}>
+              Sign in
+            </Button>
+          </Typography>
+        ) : null}
       </Stack>
     </Box>
   );

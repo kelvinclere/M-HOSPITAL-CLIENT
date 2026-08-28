@@ -4,19 +4,23 @@ export const appTheme = createTheme({
   palette: {
     mode: "light",
     primary: {
-      main: "#006D77",
-      dark: "#004B52",
-      light: "#83C5BE",
+      main: "#115E59",
+      dark: "#0B4642",
+      light: "#D5EFEC",
+      contrastText: "#FFFFFF",
     },
     secondary: {
-      main: "#C05621",
-      dark: "#8F3D13",
+      main: "#F09537",
+      dark: "#C96D13",
+      contrastText: "#FFFFFF",
     },
     success: {
       main: "#2F855A",
+      contrastText: "#FFFFFF",
     },
     warning: {
       main: "#B7791F",
+      contrastText: "#FFFFFF",
     },
     background: {
       default: "#F6F8FA",
@@ -66,6 +70,15 @@ export const appTheme = createTheme({
         root: {
           minHeight: 44,
           boxShadow: "none",
+        },
+        contained: {
+          color: "#FFFFFF",
+          "&:hover": {
+            color: "#FFFFFF",
+          },
+          "&.Mui-disabled": {
+            color: "rgba(255, 255, 255, 0.72)",
+          },
         },
       },
     },
