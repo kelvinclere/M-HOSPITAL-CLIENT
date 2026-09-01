@@ -56,6 +56,12 @@ export type PendingProfessionalApplication = {
   professional_profile: ProfessionalProfile;
 };
 
+export type AdminProfessionalInsight = {
+  professional_profile: ProfessionalProfile;
+  clients_served_count: number;
+  completed_sessions_count: number;
+};
+
 export type VerificationRequest = {
   id: string;
   status: "draft" | "submitted" | "approved" | "rejected";
@@ -90,9 +96,27 @@ export type BackendAppointment = {
   meeting_url?: string | null;
   client_reason?: string | null;
   cancellation_reason?: string | null;
+  completed_at?: string | null;
   client: { id: string; name: string };
   professional: ProfessionalProfile;
+  review?: AppointmentReview | null;
   created_at: string;
+};
+
+export type AppointmentReview = {
+  id: string;
+  appointment_id: string;
+  rating: number;
+  comment?: string | null;
+  created_at: string;
+};
+
+export type CreateReviewPayload = {
+  appointment_id: string;
+  review: {
+    rating: number;
+    comment?: string;
+  };
 };
 
 export type DashboardOrganizationSummary = {

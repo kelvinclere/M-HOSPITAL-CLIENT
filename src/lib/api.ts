@@ -8,10 +8,13 @@ import type {
   TwoFactorChallenge,
   ProfessionalProfile,
   PendingProfessionalApplication,
+  AdminProfessionalInsight,
   VerificationRequest,
   UpdateProfilePayload,
   BackendAppointment,
   BackendDashboardSummary,
+  AppointmentReview,
+  CreateReviewPayload,
   CreateAppointmentPayload,
   ResendOtpPayload,
   VerifyOtpPayload,
@@ -167,6 +170,10 @@ export const adminApi = {
     return request<PendingProfessionalApplication[]>("/admin/professionals/pending", {}, accessToken);
   },
 
+  listProfessionalInsights(accessToken: string) {
+    return request<AdminProfessionalInsight[]>("/admin/professionals/insights", {}, accessToken);
+  },
+
   approveProfessional(accessToken: string, professionalProfileId: string) {
     return request<PendingProfessionalApplication>(
       `/admin/professionals/${professionalProfileId}/approve`,
@@ -199,6 +206,10 @@ function createIdempotencyKey() {
 export const appointmentApi = {
   list(accessToken: string) {
     return request<BackendAppointment[]>("/appointments", {}, accessToken);
+  },
+
+  listCompleted(accessToken: string) {
+    return request<BackendAppointment[]>("/appointments?status=completed&per_page=100", {}, accessToken);
   },
 
   create(accessToken: string, payload: CreateAppointmentPayload) {
@@ -242,6 +253,19 @@ export const appointmentApi = {
       `/appointments/${appointmentId}/clear`,
       {
         method: "PATCH",
+      },
+      accessToken,
+    );
+  },
+};
+
+export const reviewApi = {
+  create(accessToken: string, payload: CreateReviewPayload) {
+    return request<AppointmentReview>(
+      "/reviews",
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
       },
       accessToken,
     );

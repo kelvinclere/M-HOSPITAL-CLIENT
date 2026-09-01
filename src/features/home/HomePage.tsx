@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import NextLink from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AccountCircle,
   AdminPanelSettings,
@@ -32,6 +33,7 @@ import {
   Schedule,
   Search,
   Shield,
+  Star,
   Videocam,
 } from "@mui/icons-material";
 import {
@@ -48,7 +50,6 @@ import {
   DialogActions,
   DialogContent,
   Drawer,
-  FormControlLabel,
   Grid,
   IconButton,
   LinearProgress,
@@ -58,9 +59,8 @@ import {
   ListItemText,
   Paper,
   CircularProgress,
-  Radio,
-  RadioGroup,
   Stack,
+  Switch,
   TextField,
   ThemeProvider,
   Toolbar,
@@ -68,8 +68,9 @@ import {
 } from "@mui/material";
 import { BrandLogo } from "@/src/components/BrandLogo";
 import { ProfessionalCard } from "@/src/components/ProfessionalCard";
+import { SessionRatingDialog } from "@/src/components/SessionRatingDialog";
 import { AuthProvider, useAuth } from "@/src/features/auth/AuthContext";
-import { adminApi, appointmentApi, dashboardApi, formatApiError, professionalApi, verificationApi } from "@/src/lib/api";
+import { adminApi, appointmentApi, dashboardApi, formatApiError, professionalApi, reviewApi, verificationApi } from "@/src/lib/api";
 import {
   adminWorkspace,
   appointments,
@@ -79,7 +80,7 @@ import {
   specialties,
 } from "@/src/data/platform";
 import { appTheme } from "@/src/theme/appTheme";
-import type { AuthSession, AuthUser, BackendAppointment, BackendAppointmentStatus, BackendDashboardSummary, PendingProfessionalApplication, ProfessionalProfile, UpdateProfilePayload } from "@/src/types/auth";
+import type { AdminProfessionalInsight, AuthSession, AuthUser, BackendAppointment, BackendAppointmentStatus, BackendDashboardSummary, PendingProfessionalApplication, ProfessionalProfile, UpdateProfilePayload } from "@/src/types/auth";
 import type { Appointment, AppointmentStatus, Professional, RoleKey, SessionMode, WorkspaceItem } from "@/src/types/platform";
 
 const roleIcons: Record<RoleKey, ReactElement> = {
@@ -121,6 +122,7 @@ function AppShell({
   activeRole,
   userName,
   onOpenDoctors,
+  onOpenCompletedSessions,
   onOpenVirtualCare,
   onOpenProfile,
   onLogout,
@@ -129,6 +131,7 @@ function AppShell({
   activeRole: RoleKey | null;
   userName?: string;
   onOpenDoctors: () => void;
+  onOpenCompletedSessions: () => void;
   onOpenVirtualCare: () => void;
   onOpenProfile: () => void;
   onLogout: () => void;
@@ -183,6 +186,11 @@ function AppShell({
               activeRole === "admin" ? "admin-work" : activeRole === "organization" ? "organization-work" : "appointments",
             )?.scrollIntoView({ behavior: "smooth", block: "start" }),
           },
+          ...(activeRole === "client" || activeRole === "professional" ? [{
+            label: "Completed sessions",
+            icon: <CheckCircle />,
+            action: onOpenCompletedSessions,
+          }] : []),
           {
             label: "Find professionals",
             icon: <PersonSearch />,
@@ -673,15 +681,13 @@ function VirtualCareAssistant() {
         }}
       >
         <Stack spacing={2.2} sx={{ maxWidth: 720, alignItems: "center" }}>
+          <BrandLogo width={170} />
           <Avatar sx={{ width: 72, height: 72, bgcolor: "rgba(17,94,89,0.12)", color: "primary.main" }}>
             <Psychology sx={{ fontSize: 38 }} />
           </Avatar>
-          <Stack direction="row" spacing={1.2} sx={{ alignItems: "center", justifyContent: "center", flexWrap: "wrap" }}>
-            <BrandLogo width={142} />
-            <Typography variant="overline" sx={{ color: "primary.main", fontWeight: 900, letterSpacing: 3 }}>
-              CARE CHECK-IN
-            </Typography>
-          </Stack>
+          <Typography variant="overline" sx={{ color: "primary.main", fontWeight: 900, letterSpacing: 3 }}>
+            CARE CHECK-IN
+          </Typography>
           <Typography variant="h2" sx={{ fontSize: { xs: "2rem", sm: "2.7rem" } }}>
             Take a moment to check in with yourself
           </Typography>
@@ -795,23 +801,81 @@ function LandingPage() {
       </Box>
 
       <Container maxWidth="lg" sx={{ mt: { xs: -4, md: -5 }, position: "relative", zIndex: 2 }}>
-        <Paper sx={{ borderRadius: 2.5, boxShadow: "0 22px 55px rgba(20, 33, 61, 0.14)", overflow: "hidden" }}>
-          <Grid container>
-            {[
-              ["Qualified care", "Verified", "Professional profiles are reviewed before they appear."],
-              ["Your choice", "4 care types", "Therapy, counseling, psychology, and psychiatry."],
-              ["Wherever you are", "Virtual", "Book and attend care from a comfortable place."],
-            ].map(([label, value, helper], index) => (
-              <Grid size={{ xs: 12, md: 4 }} key={label} sx={{ borderRight: { md: index < 2 ? "1px solid rgba(20,33,61,0.09)" : "none" }, borderBottom: { xs: index < 2 ? "1px solid rgba(20,33,61,0.09)" : "none", md: "none" } }}>
-                <Stack spacing={0.4} sx={{ p: { xs: 2.5, md: 3 } }}>
-                  <Typography variant="overline" sx={{ color: "primary.main", fontWeight: 850, letterSpacing: 1.1 }}>{label}</Typography>
-                  <Typography variant="h5">{value}</Typography>
-                  <Typography variant="body2" color="text.secondary">{helper}</Typography>
+        <Grid container spacing={0.65}>
+          {[
+            { label: "Qualified care", value: "Verified", helper: "Professional profiles are reviewed before they appear.", icon: <Shield /> },
+            { label: "Your choice", value: "4 care types", helper: "Therapy, counseling, psychology, and psychiatry.", icon: <Psychology /> },
+            { label: "Wherever you are", value: "Virtual", helper: "Book and attend care from a comfortable place.", icon: <Videocam /> },
+          ].map((item, index) => (
+            <Grid size={{ xs: 12, md: 4 }} key={item.label}>
+              <Paper
+                sx={{
+                  position: "relative",
+                  height: "100%",
+                  minHeight: { xs: 118, md: 112 },
+                  overflow: "hidden",
+                  p: { xs: 1.4, md: 1.55 },
+                  borderRadius: 0,
+                  border: "1px solid rgba(255,255,255,0.82)",
+                  background: index === 1
+                    ? "linear-gradient(138deg, rgba(255,255,255,0.96) 0%, rgba(255,244,226,0.82) 54%, rgba(255,255,255,0.72) 100%)"
+                    : "linear-gradient(138deg, rgba(255,255,255,0.96) 0%, rgba(224,243,241,0.8) 54%, rgba(255,255,255,0.72) 100%)",
+                  backdropFilter: "blur(20px) saturate(150%)",
+                  WebkitBackdropFilter: "blur(20px) saturate(150%)",
+                  boxShadow: "0 22px 48px rgba(20,33,61,0.13), inset 0 1px 0 rgba(255,255,255,0.95), inset 0 -1px 0 rgba(17,94,89,0.08)",
+                  transition: "transform 180ms ease, box-shadow 180ms ease",
+                  "&::before": {
+                    content: "''",
+                    position: "absolute",
+                    width: "72%",
+                    height: "180%",
+                    top: "-82%",
+                    left: "-34%",
+                    transform: "rotate(28deg)",
+                    background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.72), transparent)",
+                    pointerEvents: "none",
+                  },
+                  "&::after": {
+                    content: "''",
+                    position: "absolute",
+                    width: 112,
+                    height: 112,
+                    right: -44,
+                    bottom: -52,
+                    borderRadius: "50%",
+                    bgcolor: index === 1 ? "rgba(240,149,55,0.14)" : "rgba(17,94,89,0.1)",
+                    filter: "blur(2px)",
+                    pointerEvents: "none",
+                  },
+                  "&:hover": {
+                    transform: "translateY(-6px)",
+                    boxShadow: "0 30px 58px rgba(20,33,61,0.18), inset 0 1px 0 white",
+                  },
+                }}
+              >
+                <Stack direction="row" spacing={1.35} sx={{ position: "relative", zIndex: 1, height: "100%", alignItems: "center" }}>
+                  <Avatar
+                    sx={{
+                      width: 40,
+                      height: 40,
+                      flexShrink: 0,
+                      bgcolor: index === 1 ? "secondary.main" : "primary.main",
+                      color: "white",
+                      boxShadow: index === 1 ? "0 10px 22px rgba(240,149,55,0.28)" : "0 10px 22px rgba(17,94,89,0.24)",
+                    }}
+                  >
+                    {item.icon}
+                  </Avatar>
+                  <Stack spacing={0.05} sx={{ minWidth: 0 }}>
+                    <Typography variant="overline" sx={{ color: "primary.main", fontWeight: 900, letterSpacing: 1, lineHeight: 1.4 }}>{item.label}</Typography>
+                    <Typography variant="h5" sx={{ fontSize: "1.2rem", lineHeight: 1.25 }}>{item.value}</Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ fontSize: "0.78rem", lineHeight: 1.4 }}>{item.helper}</Typography>
+                  </Stack>
                 </Stack>
-              </Grid>
-            ))}
-          </Grid>
-        </Paper>
+              </Paper>
+            </Grid>
+          ))}
+        </Grid>
       </Container>
 
       <Box id="services" component="section" sx={{ py: { xs: 9, md: 13 } }}>
@@ -1076,7 +1140,7 @@ function ProfileField({ icon, label, value }: { icon: ReactNode; label: string; 
   );
 }
 
-function UserProfileDialog({
+export function UserProfileDialog({
   open,
   user,
   onClose,
@@ -1167,23 +1231,61 @@ function UserProfileDialog({
                 </Typography>
                 <Grid container spacing={2.5}>
                   <Grid size={{ xs: 12 }}>
-                    <Paper variant="outlined" sx={{ p: 2 }}>
-                      <Stack spacing={1.5}>
-                        <Box>
-                          <Typography sx={{ fontWeight: 800 }}>Availability</Typography>
-                          <Typography variant="body2" color="text.secondary">
-                            This status is shown to clients.
-                          </Typography>
-                        </Box>
+                    <Paper
+                      elevation={0}
+                      sx={{
+                        p: { xs: 2, sm: 2.5 },
+                        border: "1px solid",
+                        borderColor: professionalProfile.accepting_clients ? "rgba(17, 94, 89, 0.25)" : "rgba(100, 116, 139, 0.24)",
+                        bgcolor: professionalProfile.accepting_clients ? "rgba(17, 94, 89, 0.065)" : "rgba(100, 116, 139, 0.07)",
+                        transition: "background-color 180ms ease, border-color 180ms ease",
+                      }}
+                    >
+                      <Stack spacing={2}>
+                        <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
+                          <Avatar
+                            sx={{
+                              width: 44,
+                              height: 44,
+                              bgcolor: professionalProfile.accepting_clients ? "primary.main" : "rgba(100, 116, 139, 0.14)",
+                              color: professionalProfile.accepting_clients ? "white" : "text.secondary",
+                            }}
+                          >
+                            <Schedule />
+                          </Avatar>
+                          <Box sx={{ flex: 1, minWidth: 0 }}>
+                            <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ alignItems: { xs: "flex-start", sm: "center" } }}>
+                              <Typography sx={{ fontWeight: 850 }}>New client availability</Typography>
+                              <Chip
+                                size="small"
+                                color={professionalProfile.accepting_clients ? "success" : "default"}
+                                label={professionalProfile.accepting_clients ? "Accepting requests" : "Availability muted"}
+                                sx={{ fontWeight: 750 }}
+                              />
+                            </Stack>
+                            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.45, lineHeight: 1.55 }}>
+                              {professionalProfile.accepting_clients
+                                ? "Your profile is visible to clients and open to new service requests."
+                                : "Your profile is hidden from client discovery and new service requests are paused."}
+                            </Typography>
+                          </Box>
+                          {availabilitySaving ? (
+                            <CircularProgress size={26} aria-label="Saving availability" />
+                          ) : (
+                            <Switch
+                              checked={professionalProfile.accepting_clients}
+                              onChange={(_, checked) => handleDoctorAvailabilityChange(checked)}
+                              color="success"
+                              inputProps={{
+                                "aria-label": professionalProfile.accepting_clients ? "Mute availability" : "Unmute availability",
+                              }}
+                            />
+                          )}
+                        </Stack>
                         {availabilityError ? <Alert severity="error">{availabilityError}</Alert> : null}
-                        <RadioGroup
-                          row
-                          value={professionalProfile.accepting_clients ? "available" : "unavailable"}
-                          onChange={(_, value) => handleDoctorAvailabilityChange(value === "available")}
-                        >
-                          <FormControlLabel value="available" control={<Radio />} label="Available" disabled={availabilitySaving} />
-                          <FormControlLabel value="unavailable" control={<Radio />} label="Not available" disabled={availabilitySaving} />
-                        </RadioGroup>
+                        <Typography variant="caption" color="text.secondary" sx={{ pl: { sm: 7.5 } }}>
+                          Muting availability does not cancel confirmed appointments or remove your completed session history.
+                        </Typography>
                       </Stack>
                     </Paper>
                   </Grid>
@@ -1487,87 +1589,6 @@ function AdminGreetingCard({ user }: { user: AuthUser }) {
   );
 }
 
-function DoctorsDirectoryDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [doctors, setDoctors] = useState<Professional[]>([]);
-  const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-
-    let active = true;
-
-    async function loadDoctors() {
-      setStatus("loading");
-      setError(null);
-
-      try {
-        const profiles = await professionalApi.list();
-        if (!active) return;
-        setDoctors(profiles.map(professionalProfileToCard));
-        setStatus("ready");
-      } catch (nextError) {
-        if (!active) return;
-        setError(formatApiError(nextError));
-        setStatus("error");
-      }
-    }
-
-    loadDoctors();
-
-    return () => {
-      active = false;
-    };
-  }, [open]);
-
-  return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="lg">
-      <Stack direction="row" sx={{ position: "absolute", top: 8, right: 8, zIndex: 2 }}>
-        <IconButton aria-label="Close doctors list" onClick={onClose}>
-          <Close />
-        </IconButton>
-      </Stack>
-      <DialogContent sx={{ p: { xs: 2.5, md: 3.5 } }}>
-        <Stack spacing={3}>
-          <Box sx={{ pr: 5 }}>
-            <Typography variant="h4">Registered doctors</Typography>
-            <Typography color="text.secondary" sx={{ mt: 0.75 }}>
-              Browse doctors currently registered on the platform.
-            </Typography>
-          </Box>
-
-          {status === "loading" ? (
-            <Paper sx={{ p: 3 }}>
-              <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
-                <CircularProgress size={24} />
-                <Typography color="text.secondary">Loading registered doctors...</Typography>
-              </Stack>
-            </Paper>
-          ) : null}
-
-          {status === "error" ? <Alert severity="error">{error}</Alert> : null}
-
-          {status === "ready" && doctors.length === 0 ? (
-            <Paper sx={{ p: 3 }}>
-              <Typography color="text.secondary">No doctors are registered yet.</Typography>
-            </Paper>
-          ) : null}
-
-          {doctors.length > 0 ? (
-            <Grid container spacing={2}>
-              {doctors.map((doctor) => (
-                <Grid size={{ xs: 12, md: 6, lg: 4 }} key={doctor.name}>
-                  <ProfessionalCard professional={doctor} showBookingDetails={false} />
-                </Grid>
-              ))}
-            </Grid>
-          ) : null}
-        </Stack>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 function ClientDashboard({
   user,
   accessToken,
@@ -1587,6 +1608,10 @@ function ClientDashboard({
   const [appointmentLoadStatus, setAppointmentLoadStatus] = useState<"loading" | "ready" | "error">("loading");
   const [appointmentLoadError, setAppointmentLoadError] = useState<string | null>(null);
   const [requestingDoctorId, setRequestingDoctorId] = useState<string | null>(null);
+  const [requestConfirmationDoctor, setRequestConfirmationDoctor] = useState<Professional | null>(null);
+  const [ratingAppointment, setRatingAppointment] = useState<BackendAppointment | null>(null);
+  const [ratingError, setRatingError] = useState<string | null>(null);
+  const [submittingRating, setSubmittingRating] = useState(false);
   const [requestMessage, setRequestMessage] = useState<string | null>(null);
   const [showAllDoctors, setShowAllDoctors] = useState(false);
   const [selectedSpecialty, setSelectedSpecialty] = useState("All specialties");
@@ -1628,6 +1653,7 @@ function ClientDashboard({
         const records = await appointmentApi.list(accessToken);
         if (!active) return;
         setAppointments(records.map(backendAppointmentToAppointment));
+        setRatingAppointment(records.find((appointment) => appointment.status === "completed" && !appointment.review) ?? null);
         setAppointmentLoadStatus("ready");
       } catch (error) {
         if (!active) return;
@@ -1658,10 +1684,32 @@ function ClientDashboard({
       setAppointments(records.map(backendAppointmentToAppointment));
       setAppointmentLoadStatus("ready");
       setRequestMessage(`Request sent to ${professional.name}.`);
+      return true;
     } catch (error) {
       setRequestMessage(formatApiError(error));
+      return false;
     } finally {
       setRequestingDoctorId(null);
+    }
+  }
+
+  async function handleSubmitRating(rating: number, comment: string) {
+    if (!ratingAppointment) return;
+    setSubmittingRating(true);
+    setRatingError(null);
+
+    try {
+      await reviewApi.create(accessToken, {
+        appointment_id: ratingAppointment.id,
+        review: { rating, ...(comment ? { comment } : {}) },
+      });
+      setRatingAppointment(null);
+      const records = await appointmentApi.list(accessToken);
+      setAppointments(records.map(backendAppointmentToAppointment));
+    } catch (error) {
+      setRatingError(formatApiError(error));
+    } finally {
+      setSubmittingRating(false);
     }
   }
 
@@ -1900,7 +1948,10 @@ function ClientDashboard({
             <Grid size={{ xs: 12, md: 4 }} key={professional.id}>
               <ProfessionalCard
                 professional={professional}
-                onRequest={handleRequestDoctor}
+                onRequest={(selectedProfessional) => {
+                  setRequestMessage(null);
+                  setRequestConfirmationDoctor(selectedProfessional);
+                }}
                 requesting={requestingDoctorId === professional.id}
               />
             </Grid>
@@ -1949,6 +2000,89 @@ function ClientDashboard({
             </Paper>
           </Grid>
         </Grid>
+
+        <Dialog
+          open={Boolean(requestConfirmationDoctor)}
+          onClose={() => {
+            if (!requestingDoctorId) setRequestConfirmationDoctor(null);
+          }}
+          fullWidth
+          maxWidth="xs"
+          PaperProps={{ sx: { borderRadius: 3, overflow: "hidden" } }}
+        >
+          <Box sx={{ height: 6, background: "linear-gradient(90deg, #115E59 0%, #1A8D85 66%, #F09537 100%)" }} />
+          <DialogContent sx={{ p: { xs: 2.5, sm: 3.25 } }}>
+            <Stack spacing={2.5} sx={{ alignItems: "center", textAlign: "center" }}>
+              <Avatar sx={{ width: 62, height: 62, bgcolor: "rgba(17,94,89,0.11)", color: "primary.main" }}>
+                <PersonSearch sx={{ fontSize: 32 }} />
+              </Avatar>
+              <Box>
+                <Typography variant="h5">Confirm service request</Typography>
+                <Typography color="text.secondary" sx={{ mt: 0.8, lineHeight: 1.65 }}>
+                  Are you sure you want to request the services of{" "}
+                  <Box component="span" sx={{ color: "text.primary", fontWeight: 850 }}>
+                    {requestConfirmationDoctor?.name}
+                  </Box>
+                  ?
+                </Typography>
+              </Box>
+
+              {requestConfirmationDoctor ? (
+                <Paper variant="outlined" sx={{ width: "100%", p: 1.75, borderRadius: 2, bgcolor: "rgba(17,94,89,0.025)", boxShadow: "none" }}>
+                  <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", textAlign: "left" }}>
+                    <Avatar sx={{ bgcolor: "primary.main" }}>{requestConfirmationDoctor.initials}</Avatar>
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography sx={{ fontWeight: 800 }} noWrap>{requestConfirmationDoctor.name}</Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        {requestConfirmationDoctor.specialty} · {requestConfirmationDoctor.sessionMode}
+                      </Typography>
+                    </Box>
+                  </Stack>
+                </Paper>
+              ) : null}
+
+              <Stack direction={{ xs: "column-reverse", sm: "row" }} spacing={1} sx={{ width: "100%", justifyContent: "flex-end" }}>
+                <Button
+                  variant="outlined"
+                  color="inherit"
+                  disabled={Boolean(requestingDoctorId)}
+                  onClick={() => setRequestConfirmationDoctor(null)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  variant="contained"
+                  startIcon={<CheckCircle />}
+                  disabled={Boolean(requestingDoctorId) || !requestConfirmationDoctor}
+                  onClick={async () => {
+                    if (!requestConfirmationDoctor) return;
+                    const requested = await handleRequestDoctor(requestConfirmationDoctor);
+                    if (requested) setRequestConfirmationDoctor(null);
+                  }}
+                >
+                  {requestingDoctorId ? "Sending request..." : "Confirm request"}
+                </Button>
+              </Stack>
+            </Stack>
+          </DialogContent>
+        </Dialog>
+
+        <SessionRatingDialog
+          key={ratingAppointment?.id ?? "dashboard-rating-dialog"}
+          open={Boolean(ratingAppointment)}
+          appointment={ratingAppointment ? {
+            id: ratingAppointment.id,
+            professionalName: ratingAppointment.professional.name,
+            completedAt: ratingAppointment.completed_at,
+          } : null}
+          submitting={submittingRating}
+          error={ratingError}
+          onClose={() => {
+            setRatingError(null);
+            setRatingAppointment(null);
+          }}
+          onSubmit={handleSubmitRating}
+        />
       </Stack>
     </Container>
   );
@@ -2854,8 +2988,8 @@ function PendingProfessionalsPanel({ accessToken }: { accessToken: string }) {
   );
 }
 
-function AvailableDoctorsPanel() {
-  const [doctors, setDoctors] = useState<Professional[]>([]);
+function AvailableDoctorsPanel({ accessToken }: { accessToken: string }) {
+  const [doctors, setDoctors] = useState<AdminProfessionalInsight[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
 
@@ -2867,9 +3001,9 @@ function AvailableDoctorsPanel() {
       setError(null);
 
       try {
-        const profiles = await professionalApi.list();
+        const profiles = await adminApi.listProfessionalInsights(accessToken);
         if (!active) return;
-        setDoctors(profiles.map(professionalProfileToCard).filter((doctor) => doctor.acceptingClients));
+        setDoctors(profiles);
         setStatus("ready");
       } catch (loadError) {
         if (!active) return;
@@ -2883,15 +3017,15 @@ function AvailableDoctorsPanel() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [accessToken]);
 
   return (
-    <Paper sx={{ p: 3 }}>
+    <Paper sx={{ p: 3, borderRadius: 3, border: "1px solid rgba(20,33,61,0.07)", boxShadow: "0 14px 36px rgba(20,33,61,0.07)" }}>
       <Stack spacing={3}>
         <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center", gap: 2 }}>
           <Box>
-            <Typography variant="h5">Available doctors</Typography>
-            <Typography color="text.secondary">Doctors currently visible for client booking.</Typography>
+            <Typography variant="h5">Doctor performance</Typography>
+            <Typography color="text.secondary">Ratings, completed care, and unique clients supported by verified doctors.</Typography>
           </Box>
           <Avatar sx={{ bgcolor: "primary.main" }}>
             <PersonSearch />
@@ -2901,48 +3035,76 @@ function AvailableDoctorsPanel() {
         {status === "loading" ? (
           <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
             <CircularProgress size={20} />
-            <Typography color="text.secondary">Loading available doctors...</Typography>
+            <Typography color="text.secondary">Loading doctor performance...</Typography>
           </Stack>
         ) : null}
 
         {status === "error" ? <Alert severity="error">{error}</Alert> : null}
 
         {status === "ready" && doctors.length === 0 ? (
-          <Alert severity="info">No doctors are available for booking right now.</Alert>
+          <Alert severity="info">No verified doctors have performance data yet.</Alert>
         ) : null}
 
         {doctors.length > 0 ? (
-          <Paper variant="outlined" sx={{ overflow: "hidden" }}>
-            <Stack divider={<Divider />}>
-              {doctors.map((doctor) => (
-                <Stack
-                  key={doctor.id}
-                  direction={{ xs: "column", sm: "row" }}
-                  spacing={2}
-                  sx={{ p: 2, alignItems: { xs: "flex-start", sm: "center" }, justifyContent: "space-between" }}
+          <Grid container spacing={1.75}>
+            {doctors.map(({ professional_profile: doctor, clients_served_count: clientsServed, completed_sessions_count: completedSessions }, index) => (
+              <Grid size={{ xs: 12, md: 6, xl: 4 }} key={doctor.id}>
+                <Paper
+                  variant="outlined"
+                  sx={{
+                    height: "100%",
+                    p: 2.25,
+                    borderRadius: 2.5,
+                    borderColor: "rgba(20,33,61,0.08)",
+                    background: index % 3 === 1 ? "linear-gradient(145deg, #FFFFFF 55%, #FFF4E6 145%)" : index % 3 === 2 ? "linear-gradient(145deg, #FFFFFF 55%, #EAF2FC 145%)" : "linear-gradient(145deg, #FFFFFF 55%, #E5F4F2 145%)",
+                    boxShadow: "none",
+                  }}
                 >
-                  <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", minWidth: 0 }}>
-                    <Avatar sx={{ bgcolor: "primary.main" }}>{doctor.initials}</Avatar>
-                    <Box sx={{ minWidth: 0 }}>
-                      <Typography sx={{ fontWeight: 800 }} noWrap>
-                        {doctor.name}
-                      </Typography>
-                      <Typography variant="body2" color="text.secondary">
-                        {doctor.title} · {doctor.specialty}
-                      </Typography>
-                    </Box>
-                  </Stack>
+                  <Stack spacing={2}>
+                    <Stack direction="row" spacing={1.4} sx={{ alignItems: "center" }}>
+                      <Avatar sx={{ bgcolor: "primary.main", fontWeight: 800 }}>{initialsForName(doctor.name)}</Avatar>
+                      <Box sx={{ minWidth: 0, flexGrow: 1 }}>
+                        <Typography sx={{ fontWeight: 850 }} noWrap>{doctor.name}</Typography>
+                        <Typography variant="body2" color="text.secondary" noWrap>
+                          {doctor.headline || formatRole(doctor.professional_type)}
+                        </Typography>
+                      </Box>
+                      <Chip label={doctor.accepting_clients ? "Available" : "Offline"} color={doctor.accepting_clients ? "success" : "default"} size="small" />
+                    </Stack>
 
-                  <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", justifyContent: { xs: "flex-start", sm: "flex-end" } }}>
-                    <Chip icon={<LocationOn />} label={doctor.location} size="small" />
-                    <Chip icon={<Language />} label={doctor.languages.join(", ")} size="small" />
-                    <Chip label={doctor.sessionMode} size="small" />
-                    <Chip label={doctor.fee} size="small" />
+                    <Grid container spacing={1}>
+                      <Grid size={{ xs: 4 }}>
+                        <Box sx={{ p: 1.25, borderRadius: 1.5, bgcolor: "rgba(17,94,89,0.075)", textAlign: "center" }}>
+                          <Typography variant="h6">{clientsServed}</Typography>
+                          <Typography variant="caption" color="text.secondary">Clients served</Typography>
+                        </Box>
+                      </Grid>
+                      <Grid size={{ xs: 4 }}>
+                        <Box sx={{ p: 1.25, borderRadius: 1.5, bgcolor: "rgba(37,99,169,0.075)", textAlign: "center" }}>
+                          <Typography variant="h6">{completedSessions}</Typography>
+                          <Typography variant="caption" color="text.secondary">Sessions</Typography>
+                        </Box>
+                      </Grid>
+                      <Grid size={{ xs: 4 }}>
+                        <Box sx={{ p: 1.25, borderRadius: 1.5, bgcolor: "rgba(240,149,55,0.1)", textAlign: "center" }}>
+                          <Stack direction="row" spacing={0.35} sx={{ justifyContent: "center", alignItems: "center" }}>
+                            <Star sx={{ color: "secondary.main", fontSize: 18 }} />
+                            <Typography variant="h6">{doctor.rating_count > 0 ? doctor.rating_average.toFixed(1) : "—"}</Typography>
+                          </Stack>
+                          <Typography variant="caption" color="text.secondary">{doctor.rating_count} reviews</Typography>
+                        </Box>
+                      </Grid>
+                    </Grid>
+
+                    <Stack direction="row" spacing={0.8} useFlexGap sx={{ flexWrap: "wrap" }}>
+                      <Chip icon={<Psychology />} label={doctor.specialties?.[0]?.name ?? formatRole(doctor.professional_type)} size="small" />
+                      <Chip icon={<LocationOn />} label={doctor.location || "Online"} size="small" variant="outlined" />
+                    </Stack>
                   </Stack>
-                </Stack>
-              ))}
-            </Stack>
-          </Paper>
+                </Paper>
+              </Grid>
+            ))}
+          </Grid>
         ) : null}
       </Stack>
     </Paper>
@@ -2999,7 +3161,6 @@ function AdminDashboard({ user, accessToken }: { user: AuthUser; accessToken: st
           </Grid>
           <Grid size={{ xs: 12, lg: 5 }}>
             <Stack spacing={3}>
-              {user.role === "super_admin" ? <AvailableDoctorsPanel /> : null}
               <Paper sx={{ p: 3 }}>
                 <Stack spacing={2}>
                   <Typography variant="h5">Safety controls</Typography>
@@ -3014,6 +3175,9 @@ function AdminDashboard({ user, accessToken }: { user: AuthUser; accessToken: st
                 </Stack>
               </Paper>
             </Stack>
+          </Grid>
+          <Grid size={{ xs: 12 }}>
+            <AvailableDoctorsPanel accessToken={accessToken} />
           </Grid>
           <Grid size={{ xs: 12 }}>
             <WorkspacePanel title="Admin tasks" helper="Verification and moderation work for platform staff." icon={<AdminPanelSettings />} items={adminWorkspace} />
@@ -3133,9 +3297,8 @@ function ActiveDashboard({
 }
 
 function HomePageContent() {
+  const router = useRouter();
   const { session, status, dashboardRole, updateProfile, logout } = useAuth();
-  const [profileOpen, setProfileOpen] = useState(false);
-  const [doctorsOpen, setDoctorsOpen] = useState(false);
   const [virtualCareOpen, setVirtualCareOpen] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
 
@@ -3143,9 +3306,10 @@ function HomePageContent() {
     <AppShell
       activeRole={dashboardRole}
       userName={session?.user.full_name}
-      onOpenDoctors={() => setDoctorsOpen(true)}
+      onOpenDoctors={() => router.push("/doctors")}
+      onOpenCompletedSessions={() => router.push("/sessions/completed")}
       onOpenVirtualCare={() => setVirtualCareOpen(true)}
-      onOpenProfile={() => setProfileOpen(true)}
+      onOpenProfile={() => router.push("/profile")}
       onLogout={() => setLogoutConfirmOpen(true)}
     >
       {status === "loading" ? (
@@ -3164,19 +3328,12 @@ function HomePageContent() {
           accessToken={session.tokens.access_token}
           onUpdateProfile={updateProfile}
           onOpenVirtualCare={() => setVirtualCareOpen(true)}
-          onOpenProfile={() => setProfileOpen(true)}
+          onOpenProfile={() => router.push("/profile")}
         />
       ) : (
         <LandingPage />
       )}
 
-      <UserProfileDialog
-        open={profileOpen && Boolean(dashboardRole)}
-        user={session?.user ?? null}
-        onClose={() => setProfileOpen(false)}
-        onDoctorAvailabilityChange={(available) => updateProfile({ profile: { accepting_clients: available } }).then(() => undefined)}
-      />
-      <DoctorsDirectoryDialog open={doctorsOpen} onClose={() => setDoctorsOpen(false)} />
       <VirtualCareDialog open={virtualCareOpen} onClose={() => setVirtualCareOpen(false)} />
 
       <Dialog open={logoutConfirmOpen} onClose={() => setLogoutConfirmOpen(false)} fullWidth maxWidth="xs">
