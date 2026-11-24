@@ -168,7 +168,7 @@ function ProfileContent() {
     <div className="min-h-screen bg-[#f3f7f6] text-slate-950">
       <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur-xl">
         <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <Link href="/" aria-label="TELADOC dashboard" className="flex items-center rounded-lg bg-white px-2 py-1 ring-1 ring-slate-200/80">
+          <Link href="/" aria-label="M-Hospital dashboard" className="flex items-center rounded-lg bg-white px-2 py-1 ring-1 ring-slate-200/80">
             <BrandLogo width={142} priority />
           </Link>
           <div className="flex items-center gap-2">
@@ -210,7 +210,7 @@ function ProfileContent() {
                 </div>
                 <h1 className="text-3xl font-black tracking-[-0.035em] sm:text-4xl lg:text-[2.75rem]">{user.full_name}</h1>
                 <p className="mt-2 max-w-2xl text-sm leading-6 text-teal-50/75 sm:text-base">
-                  {professional?.headline || client?.bio || "Your secure TELADOC profile and care identity."}
+                  {professional?.headline || client?.bio || "Your secure M-Hospital profile and care identity."}
                 </p>
               </div>
             </div>
@@ -316,7 +316,7 @@ function ProfileContent() {
               <CardHeader className="sm:flex sm:flex-row sm:items-start sm:justify-between">
                 <div>
                   <CardTitle className="flex items-center gap-2 text-xl"><UserRound className="size-5 text-teal-700" /> Account information</CardTitle>
-                  <CardDescription className="mt-2">Your identity and account preferences across TELADOC.</CardDescription>
+                  <CardDescription className="mt-2">Your identity and account preferences across M-Hospital.</CardDescription>
                 </div>
                 <Badge variant="outline" className="mt-3 sm:mt-0"><CheckCircle2 className="size-3.5 text-teal-700" /> Email {user.email_verified ? "verified" : "pending"}</Badge>
               </CardHeader>

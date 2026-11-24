@@ -32,7 +32,7 @@ export const appTheme = createTheme({
     },
   },
   typography: {
-    fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+    fontFamily: 'var(--font-body), Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
     h1: {
       fontSize: "clamp(2.35rem, 5vw, 4.8rem)",
       lineHeight: 1,

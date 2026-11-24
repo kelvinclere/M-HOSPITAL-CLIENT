@@ -55,6 +55,9 @@ export type Appointment = {
   reason: string;
   declineReason?: string | null;
   meetingUrl?: string | null;
+  feeCents?: number;
+  currency?: string;
+  paymentStatus?: "initiated" | "pending" | "paid" | "failed" | "cancelled" | "refunded" | null;
 };
 
 export type WorkspaceItem = {

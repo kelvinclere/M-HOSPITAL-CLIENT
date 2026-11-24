@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { AuthRoutePage } from "@/src/features/auth/AuthRoutePage";
 
 export const metadata: Metadata = {
-  title: "Sign in | TELADOC",
-  description: "Sign in securely to your TELADOC care workspace.",
+  title: "Sign in | Teladoc",
+  description: "Sign in securely to your Teladoc care workspace.",
 };
 
 export default function LoginRoute() {

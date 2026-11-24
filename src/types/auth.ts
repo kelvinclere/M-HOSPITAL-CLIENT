@@ -97,9 +97,43 @@ export type BackendAppointment = {
   client_reason?: string | null;
   cancellation_reason?: string | null;
   completed_at?: string | null;
+  payment_status?: BackendPaymentStatus | null;
   client: { id: string; name: string };
   professional: ProfessionalProfile;
   review?: AppointmentReview | null;
+  meeting?: AppointmentMeeting | null;
+  created_at: string;
+};
+
+/** Attendance recorded by the in-app session room. Durations are in seconds. */
+export type AppointmentMeeting = {
+  joinable_from: string;
+  joinable_until: string;
+  started_at?: string | null;
+  ended_at?: string | null;
+  duration_seconds: number;
+  client_joined_at?: string | null;
+  professional_joined_at?: string | null;
+  client_seconds: number;
+  professional_seconds: number;
+};
+
+export type BackendPaymentStatus = "initiated" | "pending" | "paid" | "failed" | "cancelled" | "refunded";
+
+export type BackendPayment = {
+  id: string;
+  appointment_id: string;
+  status: BackendPaymentStatus;
+  provider: "mpesa" | "card" | "manual" | "paystack";
+  amount_cents: number;
+  platform_fee_cents: number;
+  currency: string;
+  provider_reference?: string | null;
+  checkout_reference?: string | null;
+  authorization_url?: string | null;
+  failure_reason?: string | null;
+  paid_at?: string | null;
+  refunded_at?: string | null;
   created_at: string;
 };
 
@@ -163,7 +197,7 @@ export type BackendDashboardSummary = {
 
 export type CreateAppointmentPayload = {
   professional_profile_id: string;
-  starts_at?: string;
+  starts_at: string;
   session_mode?: BackendSessionMode;
   client_reason?: string;
 };

@@ -13,6 +13,7 @@ import type {
   UpdateProfilePayload,
   BackendAppointment,
   BackendDashboardSummary,
+  BackendPayment,
   AppointmentReview,
   CreateReviewPayload,
   CreateAppointmentPayload,
@@ -226,12 +227,13 @@ export const appointmentApi = {
     );
   },
 
-  accept(accessToken: string, appointmentId: string, startsAt: string) {
+  /** Accepts at the time the client chose, unless `startsAt` reschedules it. */
+  accept(accessToken: string, appointmentId: string, startsAt?: string) {
     return request<BackendAppointment>(
       `/appointments/${appointmentId}/accept`,
       {
         method: "PATCH",
-        body: JSON.stringify({ starts_at: startsAt }),
+        body: JSON.stringify(startsAt ? { starts_at: startsAt } : {}),
       },
       accessToken,
     );
@@ -248,11 +250,55 @@ export const appointmentApi = {
     );
   },
 
+  show(accessToken: string, appointmentId: string) {
+    return request<BackendAppointment>(`/appointments/${appointmentId}`, {}, accessToken);
+  },
+
+  /** Enter the in-app session room; starts attendance tracking. */
+  join(accessToken: string, appointmentId: string) {
+    return request<BackendAppointment>(`/appointments/${appointmentId}/join`, { method: "POST" }, accessToken);
+  },
+
+  /** Tells the server this participant is still in the room. */
+  heartbeat(accessToken: string, appointmentId: string) {
+    return request<BackendAppointment>(`/appointments/${appointmentId}/heartbeat`, { method: "POST" }, accessToken);
+  },
+
+  /** `keepalive` lets the request finish even while the tab is closing. */
+  leave(accessToken: string, appointmentId: string) {
+    return request<BackendAppointment>(`/appointments/${appointmentId}/leave`, { method: "POST", keepalive: true }, accessToken);
+  },
+
   clear(accessToken: string, appointmentId: string) {
     return request<BackendAppointment>(
       `/appointments/${appointmentId}/clear`,
       {
         method: "PATCH",
+      },
+      accessToken,
+    );
+  },
+};
+
+export const paymentApi = {
+  initializePaystack(accessToken: string, appointmentId: string) {
+    return request<BackendPayment>(
+      "/payments",
+      {
+        method: "POST",
+        headers: { "Idempotency-Key": createIdempotencyKey() },
+        body: JSON.stringify({ appointment_id: appointmentId, provider: "paystack" }),
+      },
+      accessToken,
+    );
+  },
+
+  verifyPaystack(accessToken: string, reference: string) {
+    return request<BackendPayment>(
+      "/payments/verify",
+      {
+        method: "POST",
+        body: JSON.stringify({ reference }),
       },
       accessToken,
     );

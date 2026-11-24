@@ -21,7 +21,7 @@ export function BrandLogo({ width = 150, priority = false }: BrandLogoProps) {
       }}
     >
       <Image
-        src="/logo.png"
+        src="/logo-transparent.png"
         alt="Teladoc"
         width={2048}
         height={768}

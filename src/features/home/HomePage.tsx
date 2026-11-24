@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
+import Image from "next/image";
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -61,16 +62,19 @@ import {
   CircularProgress,
   Stack,
   Switch,
+  Tab,
+  Tabs,
   TextField,
   ThemeProvider,
   Toolbar,
   Typography,
 } from "@mui/material";
+import { keyframes } from "@mui/material/styles";
 import { BrandLogo } from "@/src/components/BrandLogo";
 import { ProfessionalCard } from "@/src/components/ProfessionalCard";
 import { SessionRatingDialog } from "@/src/components/SessionRatingDialog";
 import { AuthProvider, useAuth } from "@/src/features/auth/AuthContext";
-import { adminApi, appointmentApi, dashboardApi, formatApiError, professionalApi, reviewApi, verificationApi } from "@/src/lib/api";
+import { adminApi, appointmentApi, dashboardApi, formatApiError, paymentApi, professionalApi, reviewApi, verificationApi } from "@/src/lib/api";
 import {
   adminWorkspace,
   appointments,
@@ -80,6 +84,7 @@ import {
   specialties,
 } from "@/src/data/platform";
 import { appTheme } from "@/src/theme/appTheme";
+import { formatMeetingDuration, MIN_BOOKING_NOTICE_MS, sessionJoinState, sessionRoomHref, toLocalInputValue } from "@/src/lib/sessionTiming";
 import type { AdminProfessionalInsight, AuthSession, AuthUser, BackendAppointment, BackendAppointmentStatus, BackendDashboardSummary, PendingProfessionalApplication, ProfessionalProfile, UpdateProfilePayload } from "@/src/types/auth";
 import type { Appointment, AppointmentStatus, Professional, RoleKey, SessionMode, WorkspaceItem } from "@/src/types/platform";
 
@@ -287,7 +292,7 @@ function AppShell({
                     <Box sx={{ display: { xs: "flex", md: "none" } }}>
                       <BrandLogo width={92} />
                     </Box>
-                    <Typography variant="h6" noWrap>{workspaceTitle}</Typography>
+                    <Typography variant="h6" noWrap sx={{ display: { xs: "none", sm: "block" } }}>{workspaceTitle}</Typography>
                   </Stack>
                   <Chip
                     icon={roleIcons[activeRole]}
@@ -305,26 +310,71 @@ function AppShell({
           </Box>
         ) : (
           <>
-            <AppBar position="sticky" color="inherit" elevation={0} sx={{ borderBottom: "1px solid rgba(20, 33, 61, 0.08)" }}>
-              <Toolbar sx={{ gap: 2, px: { xs: 1.9, sm: 2.9 }, py: 1.25 }}>
-                <Box sx={{ flexGrow: 1, display: "flex" }}>
-                  <BrandLogo width={148} priority />
-                </Box>
-              <Stack direction="row" spacing={1} sx={{ alignItems: "center", mr: { xs: 0, sm: 1.5, md: 4 } }}>
-                <Stack direction="row" spacing={1} sx={{ display: { xs: "none", md: "flex" } }}>
-                  <Button color="inherit" onClick={onOpenDoctors}>
-                    Doctors
-                  </Button>
-                  <Button color="inherit" href="#services">Services</Button>
-                  <Button color="inherit" onClick={onOpenVirtualCare}>
-                    Virtual Care
-                  </Button>
-                </Stack>
-                <Button component={NextLink} href="/login" variant="contained" startIcon={<Login />}>
-                  Log in
-                </Button>
-              </Stack>
-              </Toolbar>
+            <AppBar
+              position="sticky"
+              color="inherit"
+              elevation={0}
+              sx={{
+                bgcolor: "rgba(255,255,255,0.82)",
+                backdropFilter: "saturate(180%) blur(14px)",
+                WebkitBackdropFilter: "saturate(180%) blur(14px)",
+                borderBottom: "1px solid rgba(20, 33, 61, 0.07)",
+              }}
+            >
+              <Container maxWidth="lg" disableGutters sx={{ px: { xs: 2, sm: 3 } }}>
+                <Toolbar disableGutters sx={{ gap: 2, minHeight: { xs: 68, md: 76 } }}>
+                  <Box sx={{ flexGrow: 1, display: "flex" }}>
+                    <BrandLogo width={148} priority />
+                  </Box>
+                  <Stack direction="row" spacing={{ xs: 1, md: 3 }} sx={{ alignItems: "center" }}>
+                    <Stack direction="row" spacing={0.5} sx={{ display: { xs: "none", md: "flex" } }}>
+                      {[
+                        { label: "Doctors", onClick: onOpenDoctors },
+                        { label: "Services", href: "#services" },
+                        { label: "Virtual Care", onClick: onOpenVirtualCare },
+                      ].map((link) => (
+                        <Button
+                          key={link.label}
+                          color="inherit"
+                          href={link.href}
+                          onClick={link.onClick}
+                          sx={{
+                            position: "relative",
+                            px: 1.75,
+                            color: "text.secondary",
+                            fontWeight: 650,
+                            "&::after": {
+                              content: "''",
+                              position: "absolute",
+                              left: 14,
+                              right: 14,
+                              bottom: 8,
+                              height: 2,
+                              borderRadius: 2,
+                              bgcolor: "secondary.main",
+                              transform: "scaleX(0)",
+                              transition: "transform 200ms ease",
+                            },
+                            "&:hover": { bgcolor: "transparent", color: "primary.main" },
+                            "&:hover::after": { transform: "scaleX(1)" },
+                          }}
+                        >
+                          {link.label}
+                        </Button>
+                      ))}
+                    </Stack>
+                    <Button
+                      component={NextLink}
+                      href="/login"
+                      variant="contained"
+                      startIcon={<Login />}
+                      sx={{ borderRadius: 999, px: 2.5, boxShadow: "0 8px 20px rgba(17,94,89,0.22)", "&:hover": { boxShadow: "0 10px 24px rgba(17,94,89,0.3)" } }}
+                    >
+                      Log in
+                    </Button>
+                  </Stack>
+                </Toolbar>
+              </Container>
             </AppBar>
             {children}
           </>
@@ -480,179 +530,329 @@ function ScreeningQuestionnaire() {
     setCurrentQuestionIndex((current) => current + 1);
   }
 
+  const steps = [
+    { number: "1", title: "Choose a check-in", helper: activeTool.title, complete: true },
+    { number: "2", title: "Answer the questions", helper: `About ${activeTool.questions.length * 12} seconds`, complete: summary.complete },
+    { number: "3", title: "Review your result", helper: "Personalized next steps", complete: showResults },
+  ];
+  const scorePercent = summary.maxScore ? (summary.score / summary.maxScore) * 100 : 0;
+  const enter = {
+    animation: `${fadeUp} 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both`,
+    "@media (prefers-reduced-motion: reduce)": { animation: "none" },
+  };
+
   return (
-    <Box sx={{ height: "100%", display: "flex", flexDirection: "column", overflow: "hidden" }}>
-      <Box sx={{ bgcolor: "primary.main", color: "white", p: { xs: 1.5, sm: 2, md: 2.5 }, pr: { xs: 7, md: 8 } }}>
-        <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ justifyContent: "space-between", alignItems: { md: "center" } }}>
-          <Box>
-            <Typography variant="overline" sx={{ color: "secondary.main", fontWeight: 850, letterSpacing: 1.3 }}>
-              Guided check-in
-            </Typography>
-            <Typography variant="h5" sx={{ color: "white", mt: 0.2 }}>
-              Understand how you have been feeling
-            </Typography>
-            <Typography variant="body2" sx={{ color: "rgba(255,255,255,0.72)", mt: 0.4 }}>
-              One question at a time. About 2 minutes to complete.
-            </Typography>
-          </Box>
-          <Stack direction="row" spacing={1}>
-            {screeningTools.map((tool) => (
-              <Button
-                key={tool.key}
-                size="small"
-                variant={tool.key === activeTool.key ? "contained" : "outlined"}
-                color={tool.key === activeTool.key ? "secondary" : "inherit"}
-                onClick={() => selectTool(tool.key)}
-                sx={tool.key === activeTool.key ? undefined : { color: "white", borderColor: "rgba(255,255,255,0.4)" }}
-              >
-                {tool.title}
-              </Button>
-            ))}
+    <Box sx={{ height: "100%", display: "flex", flexDirection: "column", overflow: "hidden", bgcolor: "#F6F8FA" }}>
+      {/* Header */}
+      <Box
+        sx={{
+          position: "relative",
+          overflow: "hidden",
+          color: "white",
+          background: "linear-gradient(125deg, #0B4642 0%, #115E59 55%, #1B7D74 100%)",
+          px: { xs: 2, sm: 3, md: 3.5 },
+          pt: { xs: 2.25, md: 2.75 },
+          pb: { xs: 2, md: 2.5 },
+          pr: { xs: 7, md: 9 },
+        }}
+      >
+        <Box aria-hidden sx={{ position: "absolute", width: 260, height: 260, right: -70, top: -150, borderRadius: "50%", background: "radial-gradient(circle, rgba(240,149,55,0.32), transparent 70%)" }} />
+        <Stack spacing={2} sx={{ position: "relative" }}>
+          <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ justifyContent: "space-between", alignItems: { md: "center" } }}>
+            <Box>
+              <Eyebrow light>Guided check-in</Eyebrow>
+              <Typography sx={{ fontFamily: landingHeadingFont, fontWeight: 800, fontSize: { xs: "1.3rem", md: "1.6rem" }, letterSpacing: "-0.02em", lineHeight: 1.2, mt: 0.25 }}>
+                Understand how you have been feeling
+              </Typography>
+              <Stack direction="row" spacing={0.75} sx={{ alignItems: "center", mt: 0.6, color: "rgba(255,255,255,0.75)" }}>
+                <Schedule sx={{ fontSize: 16 }} />
+                <Typography variant="body2">One question at a time. About 2 minutes to complete.</Typography>
+              </Stack>
+            </Box>
+            <Stack
+              direction="row"
+              role="tablist"
+              aria-label="Choose a check-in"
+              sx={{ alignSelf: { xs: "flex-start", md: "center" }, p: 0.5, borderRadius: 999, bgcolor: "rgba(255,255,255,0.1)", border: "1px solid rgba(255,255,255,0.16)" }}
+            >
+              {screeningTools.map((tool) => {
+                const active = tool.key === activeTool.key;
+                return (
+                  <Button
+                    key={tool.key}
+                    role="tab"
+                    aria-selected={active}
+                    size="small"
+                    onClick={() => selectTool(tool.key)}
+                    sx={{
+                      minHeight: 36,
+                      px: 2,
+                      borderRadius: 999,
+                      color: active ? "white" : "rgba(255,255,255,0.8)",
+                      bgcolor: active ? "secondary.main" : "transparent",
+                      boxShadow: active ? "0 6px 16px rgba(240,149,55,0.4)" : "none",
+                      transition: "all 200ms ease",
+                      "&:hover": { bgcolor: active ? "secondary.dark" : "rgba(255,255,255,0.12)" },
+                    }}
+                  >
+                    {tool.title}
+                  </Button>
+                );
+              })}
+            </Stack>
           </Stack>
-        </Stack>
-      </Box>
-
-      <Box sx={{ flex: 1, minHeight: 0, p: { xs: 1.5, sm: 2, md: 2.5 } }}>
-        <Stack spacing={1.5} sx={{ height: "100%" }}>
-          <Alert severity="info">
-            This check-in is not a diagnosis. If you may hurt yourself or someone else, contact local emergency services or a trusted person now.
-          </Alert>
 
           <Box>
-            <Stack direction="row" sx={{ justifyContent: "space-between", mb: 1 }}>
-              <Typography variant="body2" sx={{ fontWeight: 800 }}>
+            <Stack direction="row" sx={{ justifyContent: "space-between", mb: 0.9 }}>
+              <Typography variant="body2" sx={{ fontWeight: 750 }}>
                 {showResults ? "Check-in complete" : `Question ${currentQuestionIndex + 1} of ${activeTool.questions.length}`}
               </Typography>
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" sx={{ fontWeight: 750, color: "#FFC27A" }}>
                 {Math.round(progress)}%
               </Typography>
             </Stack>
-            <LinearProgress variant="determinate" value={progress} sx={{ height: 8, borderRadius: 8, bgcolor: "rgba(17,94,89,0.1)", "& .MuiLinearProgress-bar": { borderRadius: 8 } }} />
+            <LinearProgress
+              variant="determinate"
+              value={progress}
+              sx={{
+                height: 8,
+                borderRadius: 8,
+                bgcolor: "rgba(255,255,255,0.16)",
+                "& .MuiLinearProgress-bar": { borderRadius: 8, background: "linear-gradient(90deg, #F6AE5F, #F09537)" },
+              }}
+            />
           </Box>
+        </Stack>
+      </Box>
 
-          <Grid container spacing={2} sx={{ flex: 1, minHeight: 0 }}>
+      {/* Body */}
+      <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto", p: { xs: 2, sm: 2.5, md: 3 } }}>
+        <Stack spacing={2} sx={{ minHeight: "100%" }}>
+          <Stack
+            direction="row"
+            spacing={1.25}
+            sx={{ alignItems: "flex-start", px: 2, py: 1.25, borderRadius: 3, bgcolor: "rgba(17,94,89,0.06)", border: "1px solid rgba(17,94,89,0.12)" }}
+          >
+            <HealthAndSafety sx={{ fontSize: 20, color: "primary.main", mt: 0.15 }} />
+            <Typography variant="body2" sx={{ color: "text.primary", lineHeight: 1.6 }}>
+              This check-in is not a diagnosis. If you may hurt yourself or someone else, contact local emergency services or a trusted person now.
+            </Typography>
+          </Stack>
+
+          <Grid container spacing={2.5} sx={{ flex: 1 }}>
             <Grid size={{ xs: 12, md: 8 }}>
-              {showResults ? (
-                <Paper variant="outlined" sx={{ p: { xs: 2, md: 3 }, height: "100%", display: "flex", alignItems: "center", borderRadius: 2.5 }}>
-                  <Stack spacing={2.2} sx={{ width: "100%", alignItems: "flex-start" }}>
-                    <Avatar sx={{ width: 58, height: 58, bgcolor: "rgba(17,94,89,0.12)", color: "primary.main" }}>
-                      <CheckCircle />
-                    </Avatar>
-                    <Box>
-                      <Typography variant="overline" sx={{ color: "primary.main", fontWeight: 850 }}>
-                        Your {activeTool.title.toLowerCase()} result
-                      </Typography>
-                      <Typography variant="h4" sx={{ mt: 0.4 }}>
-                        {summary.label.charAt(0).toUpperCase() + summary.label.slice(1)}
-                      </Typography>
-                      <Typography color="text.secondary" sx={{ mt: 1, lineHeight: 1.7 }}>
-                        Your score is {summary.score} out of {summary.maxScore}. This is a starting point for a conversation, not a clinical diagnosis.
-                      </Typography>
-                    </Box>
+              <Paper
+                elevation={0}
+                sx={{ height: "100%", p: { xs: 2.25, md: 3.25 }, borderRadius: 4, bgcolor: "white", border: "1px solid rgba(20,33,61,0.07)", boxShadow: "0 18px 40px rgba(11,70,66,0.06)" }}
+              >
+                {showResults ? (
+                  <Stack key={`result-${activeTool.key}`} spacing={2.5} sx={{ ...enter, height: "100%", justifyContent: "center" }}>
+                    <Stack direction={{ xs: "column", sm: "row" }} spacing={3} sx={{ alignItems: { sm: "center" } }}>
+                      <Box sx={{ position: "relative", width: 124, height: 124, flexShrink: 0 }}>
+                        <CircularProgress variant="determinate" value={100} size={124} thickness={4} sx={{ position: "absolute", color: "rgba(17,94,89,0.1)" }} />
+                        <CircularProgress
+                          variant="determinate"
+                          value={scorePercent}
+                          size={124}
+                          thickness={4}
+                          sx={{ position: "absolute", color: summary.selfHarmResponse > 0 ? "error.main" : "primary.main", "& .MuiCircularProgress-circle": { strokeLinecap: "round" } }}
+                        />
+                        <Stack sx={{ position: "absolute", inset: 0, alignItems: "center", justifyContent: "center" }}>
+                          <Typography sx={{ fontFamily: landingHeadingFont, fontWeight: 800, fontSize: "2rem", lineHeight: 1, color: "text.primary" }}>{summary.score}</Typography>
+                          <Typography variant="caption" color="text.secondary">of {summary.maxScore}</Typography>
+                        </Stack>
+                      </Box>
+                      <Box>
+                        <Typography variant="overline" sx={{ color: "secondary.dark", fontWeight: 800, letterSpacing: 1.6 }}>
+                          Your {activeTool.title.toLowerCase()} result
+                        </Typography>
+                        <Typography sx={{ fontFamily: landingHeadingFont, fontWeight: 800, fontSize: { xs: "1.6rem", md: "2rem" }, letterSpacing: "-0.02em", lineHeight: 1.15, mt: 0.25 }}>
+                          {summary.label.charAt(0).toUpperCase() + summary.label.slice(1)}
+                        </Typography>
+                        <Typography color="text.secondary" sx={{ mt: 1, lineHeight: 1.7 }}>
+                          Your score is {summary.score} out of {summary.maxScore}. This is a starting point for a conversation, not a clinical diagnosis.
+                        </Typography>
+                      </Box>
+                    </Stack>
                     {summary.selfHarmResponse > 0 ? (
-                      <Alert severity="error" sx={{ width: "100%" }}>
+                      <Alert severity="error" sx={{ borderRadius: 3 }}>
                         You marked thoughts of self-harm. Please seek urgent support now, contact local emergency services, or reach someone you trust immediately.
                       </Alert>
                     ) : null}
-                    <Stack direction={{ xs: "column", sm: "row" }} spacing={1.2} sx={{ width: { xs: "100%", sm: "auto" } }}>
+                    <Stack direction={{ xs: "column", sm: "row" }} spacing={1.25}>
                       <Button
                         variant="contained"
+                        size="large"
                         startIcon={<Psychology />}
                         onClick={() => selectTool(activeTool.key === "mood" ? "anxiety" : "mood")}
+                        sx={{ borderRadius: 999, px: 3, boxShadow: "0 12px 26px rgba(17,94,89,0.24)" }}
                       >
                         Try the {activeTool.key === "mood" ? "anxiety" : "mood"} check
                       </Button>
-                      <Button variant="outlined" onClick={() => { setShowResults(false); setCurrentQuestionIndex(0); }}>
+                      <Button
+                        variant="outlined"
+                        size="large"
+                        onClick={() => { setShowResults(false); setCurrentQuestionIndex(0); }}
+                        sx={{ borderRadius: 999, px: 3 }}
+                      >
                         Review answers
                       </Button>
                     </Stack>
                   </Stack>
-                </Paper>
-              ) : (
-                <Paper variant="outlined" sx={{ p: { xs: 2, md: 2.5 }, height: "100%", borderRadius: 2.5 }}>
-                  <Stack spacing={1.5} sx={{ height: "100%" }}>
-                    <Box>
-                      <Typography variant="overline" sx={{ color: "primary.main", fontWeight: 850 }}>
+                ) : (
+                  <Stack spacing={2.25} sx={{ height: "100%" }}>
+                    <Box key={currentQuestion.id} sx={enter}>
+                      <Typography variant="overline" sx={{ color: "secondary.dark", fontWeight: 800, letterSpacing: 1.6 }}>
                         Over the last 2 weeks
                       </Typography>
-                      <Typography variant="h5" sx={{ mt: 0.5, lineHeight: 1.25 }}>
+                      <Typography sx={{ fontFamily: landingHeadingFont, fontWeight: 800, fontSize: { xs: "1.35rem", md: "1.7rem" }, letterSpacing: "-0.02em", lineHeight: 1.25, mt: 0.25 }}>
                         {currentQuestion.text}
                       </Typography>
-                      <Typography color="text.secondary" sx={{ mt: 1 }}>
+                      <Typography color="text.secondary" sx={{ mt: 0.75 }}>
                         How often has this bothered you?
                       </Typography>
                     </Box>
 
-                    <Stack spacing={0.7}>
+                    <Grid container spacing={1.25} role="radiogroup" aria-label={currentQuestion.text}>
                       {screeningOptions.map((option) => {
                         const selected = currentResponse === option.value;
                         return (
-                          <Button
-                            key={option.value}
-                            fullWidth
-                            variant={selected ? "contained" : "outlined"}
-                            onClick={() => setResponse(currentQuestion.id, option.value)}
-                            sx={{ justifyContent: "flex-start", px: 1.5, py: 0.85, borderRadius: 2, fontSize: 14 }}
-                          >
-                            <Box component="span" sx={{ width: 28, height: 28, mr: 1.5, borderRadius: "50%", display: "inline-flex", alignItems: "center", justifyContent: "center", bgcolor: selected ? "rgba(255,255,255,0.18)" : "rgba(17,94,89,0.08)", fontSize: 13 }}>
-                              {option.value + 1}
-                            </Box>
-                            {option.label}
-                          </Button>
+                          <Grid size={{ xs: 12, sm: 6 }} key={option.value}>
+                            <Button
+                              fullWidth
+                              role="radio"
+                              aria-checked={selected}
+                              onClick={() => setResponse(currentQuestion.id, option.value)}
+                              sx={{
+                                justifyContent: "flex-start",
+                                minHeight: 60,
+                                px: 1.75,
+                                borderRadius: 3,
+                                fontSize: 15,
+                                fontWeight: 700,
+                                textAlign: "left",
+                                color: selected ? "white" : "text.primary",
+                                bgcolor: selected ? "primary.main" : "#F7F9FA",
+                                border: "1.5px solid",
+                                borderColor: selected ? "primary.main" : "rgba(20,33,61,0.08)",
+                                boxShadow: selected ? "0 12px 26px rgba(17,94,89,0.25)" : "none",
+                                transition: "all 180ms ease",
+                                "&:hover": {
+                                  bgcolor: selected ? "primary.dark" : "rgba(17,94,89,0.06)",
+                                  borderColor: selected ? "primary.dark" : "rgba(17,94,89,0.35)",
+                                  transform: "translateY(-1px)",
+                                },
+                              }}
+                            >
+                              <Box
+                                component="span"
+                                sx={{
+                                  width: 32,
+                                  height: 32,
+                                  mr: 1.5,
+                                  flexShrink: 0,
+                                  borderRadius: "50%",
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                  bgcolor: selected ? "rgba(255,255,255,0.2)" : "white",
+                                  border: selected ? 0 : "1px solid rgba(17,94,89,0.18)",
+                                  color: selected ? "white" : "primary.main",
+                                  fontSize: 13.5,
+                                  fontWeight: 800,
+                                }}
+                              >
+                                {selected ? <CheckCircle sx={{ fontSize: 20 }} /> : option.value + 1}
+                              </Box>
+                              {option.label}
+                            </Button>
+                          </Grid>
                         );
                       })}
-                    </Stack>
+                    </Grid>
 
                     {currentQuestion.id === "mood-harm" && currentResponse !== undefined && currentResponse > 0 ? (
-                      <Alert severity="error">
+                      <Alert severity="error" sx={{ borderRadius: 3 }}>
                         Please seek urgent support now, contact local emergency services, or reach someone you trust immediately.
                       </Alert>
                     ) : null}
 
-                    <Stack direction="row" spacing={1.2} sx={{ justifyContent: "space-between", mt: "auto" }}>
-                      <Button startIcon={<ArrowBack />} disabled={currentQuestionIndex === 0} onClick={goBack}>
+                    <Stack direction="row" spacing={1.2} sx={{ justifyContent: "space-between", alignItems: "center", mt: "auto", pt: 1 }}>
+                      <Button startIcon={<ArrowBack />} disabled={currentQuestionIndex === 0} onClick={goBack} sx={{ borderRadius: 999, px: 2 }}>
                         Back
                       </Button>
-                      <Button variant="contained" endIcon={<ArrowForward />} disabled={currentResponse === undefined} onClick={goNext}>
+                      <Button
+                        variant="contained"
+                        size="large"
+                        endIcon={<ArrowForward />}
+                        disabled={currentResponse === undefined}
+                        onClick={goNext}
+                        sx={{
+                          borderRadius: 999,
+                          px: 3,
+                          boxShadow: currentResponse === undefined ? "none" : "0 12px 26px rgba(17,94,89,0.26)",
+                          "& .MuiButton-endIcon": { transition: "transform 180ms ease" },
+                          "&:hover .MuiButton-endIcon": { transform: "translateX(4px)" },
+                        }}
+                      >
                         {currentQuestionIndex === activeTool.questions.length - 1 ? "See my result" : "Next question"}
                       </Button>
                     </Stack>
                   </Stack>
-                </Paper>
-              )}
+                )}
+              </Paper>
             </Grid>
 
             <Grid size={{ xs: 12, md: 4 }} sx={{ display: { xs: "none", md: "block" } }}>
-              <Paper variant="outlined" sx={{ p: 2.5, height: "100%", borderRadius: 2.5, bgcolor: "background.default" }}>
-                <Stack spacing={2.5}>
+              <Paper elevation={0} sx={{ p: 3, height: "100%", borderRadius: 4, bgcolor: "white", border: "1px solid rgba(20,33,61,0.07)" }}>
+                <Stack spacing={2.5} sx={{ height: "100%" }}>
                   <Box>
-                    <Typography sx={{ fontWeight: 850 }}>Your progress</Typography>
+                    <Typography sx={{ fontFamily: landingHeadingFont, fontWeight: 800, fontSize: "1.1rem" }}>Your progress</Typography>
                     <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
                       {summary.answeredCount} of {activeTool.questions.length} questions answered
                     </Typography>
                   </Box>
-                  {[
-                    ["1", "Choose a check-in", activeTool.title, true],
-                    ["2", "Answer the questions", `About ${activeTool.questions.length * 12} seconds`, summary.complete],
-                    ["3", "Review your result", "Personalized next steps", showResults],
-                  ].map(([number, title, helper, complete], index) => {
-                    const active = showResults ? index === 2 : index === 1;
-                    return (
-                      <Stack key={String(title)} direction="row" spacing={1.5} sx={{ alignItems: "flex-start", opacity: active || complete ? 1 : 0.58 }}>
-                        <Avatar sx={{ width: 34, height: 34, fontSize: 14, bgcolor: complete ? "primary.main" : active ? "secondary.main" : "rgba(20,33,61,0.1)", color: complete || active ? "white" : "text.secondary" }}>
-                          {complete ? <CheckCircle sx={{ fontSize: 18 }} /> : number}
-                        </Avatar>
-                        <Box>
-                          <Typography variant="body2" sx={{ fontWeight: 800 }}>{title}</Typography>
-                          <Typography variant="caption" color="text.secondary">{helper}</Typography>
-                        </Box>
-                      </Stack>
-                    );
-                  })}
-                  <Divider />
-                  <Button variant="text" color="inherit" size="small" onClick={resetActiveTool} sx={{ alignSelf: "flex-start" }}>
-                    Start this check-in again
-                  </Button>
+                  <Box sx={{ position: "relative" }}>
+                    <Box aria-hidden sx={{ position: "absolute", left: 17, top: 22, bottom: 22, width: 2, bgcolor: "rgba(17,94,89,0.12)" }} />
+                    <Stack spacing={2.5}>
+                      {steps.map((step, index) => {
+                        const active = showResults ? index === 2 : index === 1;
+                        return (
+                          <Stack key={step.title} direction="row" spacing={1.75} sx={{ position: "relative", alignItems: "flex-start", opacity: active || step.complete ? 1 : 0.55 }}>
+                            <Box
+                              sx={{
+                                width: 36,
+                                height: 36,
+                                flexShrink: 0,
+                                display: "grid",
+                                placeItems: "center",
+                                borderRadius: "50%",
+                                fontSize: 14,
+                                fontWeight: 800,
+                                bgcolor: step.complete ? "primary.main" : active ? "secondary.main" : "white",
+                                color: step.complete || active ? "white" : "text.secondary",
+                                border: step.complete || active ? 0 : "1.5px solid rgba(20,33,61,0.14)",
+                                boxShadow: active && !step.complete ? "0 0 0 5px rgba(240,149,55,0.18)" : "0 0 0 4px white",
+                                transition: "all 220ms ease",
+                              }}
+                            >
+                              {step.complete ? <CheckCircle sx={{ fontSize: 19 }} /> : step.number}
+                            </Box>
+                            <Box sx={{ pt: 0.25 }}>
+                              <Typography variant="body2" sx={{ fontWeight: 800 }}>{step.title}</Typography>
+                              <Typography variant="caption" color="text.secondary">{step.helper}</Typography>
+                            </Box>
+                          </Stack>
+                        );
+                      })}
+                    </Stack>
+                  </Box>
+                  <Box sx={{ mt: "auto" }}>
+                    <Divider sx={{ mb: 1.5 }} />
+                    <Button variant="text" size="small" onClick={resetActiveTool} sx={{ color: "text.secondary", px: 1, "&:hover": { color: "primary.main" } }}>
+                      Start this check-in again
+                    </Button>
+                  </Box>
                 </Stack>
               </Paper>
             </Grid>
@@ -663,6 +863,11 @@ function ScreeningQuestionnaire() {
   );
 }
 
+const pulseRing = keyframes`
+  0% { transform: scale(0.9); opacity: 0.7; }
+  100% { transform: scale(1.6); opacity: 0; }
+`;
+
 function VirtualCareAssistant() {
   const [started, setStarted] = useState(false);
 
@@ -670,36 +875,91 @@ function VirtualCareAssistant() {
     return (
       <Box
         sx={{
+          position: "relative",
+          overflow: "hidden",
           height: "100%",
+          overflowY: "auto",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
           px: { xs: 2.5, sm: 5 },
-          py: { xs: 5, sm: 6 },
+          py: { xs: 6, sm: 6 },
           textAlign: "center",
-          bgcolor: "white",
+          background: "radial-gradient(ellipse at 50% 0%, rgba(17,94,89,0.1), transparent 60%), radial-gradient(circle at 100% 100%, rgba(240,149,55,0.12), transparent 45%), #FFFFFF",
         }}
       >
-        <Stack spacing={2.2} sx={{ maxWidth: 720, alignItems: "center" }}>
-          <BrandLogo width={170} />
-          <Avatar sx={{ width: 72, height: 72, bgcolor: "rgba(17,94,89,0.12)", color: "primary.main" }}>
-            <Psychology sx={{ fontSize: 38 }} />
-          </Avatar>
-          <Typography variant="overline" sx={{ color: "primary.main", fontWeight: 900, letterSpacing: 3 }}>
-            CARE CHECK-IN
+        <Box aria-hidden sx={{ position: "absolute", width: 520, height: 520, borderRadius: "50%", border: "1px solid rgba(17,94,89,0.07)", left: -260, bottom: -300 }} />
+        <Box aria-hidden sx={{ position: "absolute", width: 340, height: 340, borderRadius: "50%", border: "1px solid rgba(17,94,89,0.07)", left: -170, bottom: -210 }} />
+        <Stack spacing={2.5} sx={{ position: "relative", maxWidth: 680, alignItems: "center" }}>
+          <Box sx={{ animation: `${fadeUp} 600ms ease both`, "@media (prefers-reduced-motion: reduce)": { animation: "none" } }}>
+            <BrandLogo width={150} />
+          </Box>
+          <Box sx={{ position: "relative", width: 88, height: 88, my: 1 }}>
+            {[0, 1].map((ring) => (
+              <Box
+                key={ring}
+                aria-hidden
+                sx={{
+                  position: "absolute",
+                  inset: 0,
+                  borderRadius: "50%",
+                  border: "2px solid rgba(17,94,89,0.35)",
+                  animation: `${pulseRing} 2.6s ease-out ${ring * 1.3}s infinite`,
+                  "@media (prefers-reduced-motion: reduce)": { animation: "none", opacity: 0 },
+                }}
+              />
+            ))}
+            <Box
+              sx={{
+                position: "relative",
+                width: "100%",
+                height: "100%",
+                display: "grid",
+                placeItems: "center",
+                borderRadius: "50%",
+                color: "white",
+                background: "linear-gradient(135deg, #1A7A72, #0B4642)",
+                boxShadow: "0 18px 40px rgba(11,70,66,0.3)",
+              }}
+            >
+              <Psychology sx={{ fontSize: 44 }} />
+            </Box>
+          </Box>
+          <Eyebrow>Care check-in</Eyebrow>
+          <Typography
+            variant="h2"
+            sx={{ fontFamily: landingHeadingFont, fontWeight: 800, fontSize: { xs: "2rem", sm: "2.9rem" }, lineHeight: 1.1, letterSpacing: "-0.03em" }}
+          >
+            Take a moment to{" "}
+            <Box component="span" sx={{ color: "primary.main" }}>check in with yourself</Box>
           </Typography>
-          <Typography variant="h2" sx={{ fontSize: { xs: "2rem", sm: "2.7rem" } }}>
-            Take a moment to check in with yourself
-          </Typography>
-          <Typography color="text.secondary" sx={{ maxWidth: 650, fontSize: { xs: 16, sm: 18 }, lineHeight: 1.7 }}>
+          <Typography color="text.secondary" sx={{ maxWidth: 580, fontSize: { xs: 16, sm: 18 }, lineHeight: 1.7 }}>
             Answer a few short questions about how you have been feeling. Your responses will help you understand your symptoms and consider the right next step.
           </Typography>
-          <Button variant="contained" size="large" endIcon={<ArrowForward />} onClick={() => setStarted(true)} sx={{ minWidth: 240, mt: 1 }}>
+          <Button
+            variant="contained"
+            size="large"
+            endIcon={<ArrowForward />}
+            onClick={() => setStarted(true)}
+            sx={{
+              minWidth: 240,
+              minHeight: 56,
+              mt: 1,
+              borderRadius: 999,
+              fontSize: 16,
+              boxShadow: "0 16px 34px rgba(17,94,89,0.3)",
+              transition: "transform 180ms ease, box-shadow 180ms ease",
+              "& .MuiButton-endIcon": { transition: "transform 180ms ease" },
+              "&:hover": { transform: "translateY(-2px)", boxShadow: "0 20px 40px rgba(17,94,89,0.36)" },
+              "&:hover .MuiButton-endIcon": { transform: "translateX(4px)" },
+            }}
+          >
             Start check-in
           </Button>
-          <Typography variant="body2" color="text.secondary">
-            Takes about 2 minutes
-          </Typography>
+          <Stack direction="row" spacing={0.75} sx={{ alignItems: "center", color: "text.secondary" }}>
+            <Schedule sx={{ fontSize: 17 }} />
+            <Typography variant="body2">Takes about 2 minutes</Typography>
+          </Stack>
         </Stack>
       </Box>
     );
@@ -710,89 +970,253 @@ function VirtualCareAssistant() {
   );
 }
 
-function VirtualCareDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function VirtualCarePage() {
+  const router = useRouter();
+
   return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      fullWidth
-      maxWidth="lg"
-      slotProps={{ backdrop: { sx: { backdropFilter: "blur(8px)", bgcolor: "rgba(8,20,24,0.68)" } } }}
-      PaperProps={{
-        sx: {
-          height: { xs: "100dvh", sm: "min(680px, calc(100dvh - 48px))" },
-          maxHeight: { xs: "100dvh", sm: "calc(100dvh - 48px)" },
-          overflow: "hidden",
-          borderRadius: { xs: 0, sm: 3 },
-          borderTop: { sm: "6px solid #F09537" },
-          bgcolor: "white",
-        },
+    <ThemeProvider theme={appTheme}>
+      <CssBaseline />
+      <Box sx={{ height: "100dvh", minHeight: 640, display: "flex", flexDirection: "column", bgcolor: "white" }}>
+        <AppBar
+          position="relative"
+          color="inherit"
+          elevation={0}
+          sx={{ flexShrink: 0, borderBottom: "1px solid rgba(20,33,61,0.08)", bgcolor: "rgba(255,255,255,0.96)" }}
+        >
+          <Container maxWidth="xl">
+            <Toolbar disableGutters sx={{ minHeight: { xs: 64, sm: 72 }, gap: 2 }}>
+              <IconButton aria-label="Back to previous page" onClick={() => router.back()} sx={{ color: "primary.main" }}>
+                <ArrowBack />
+              </IconButton>
+              <Box component={NextLink} href="/" sx={{ display: "flex", alignItems: "center", flexGrow: 1 }}>
+                <BrandLogo width={132} priority />
+              </Box>
+              <Button component={NextLink} href="/doctors" variant="outlined" startIcon={<PersonSearch />} sx={{ display: { xs: "none", sm: "inline-flex" }, borderRadius: 999 }}>
+                Find a professional
+              </Button>
+            </Toolbar>
+          </Container>
+        </AppBar>
+        <Box component="main" sx={{ flex: 1, minHeight: 0, overflow: "hidden" }}>
+          <VirtualCareAssistant />
+        </Box>
+      </Box>
+    </ThemeProvider>
+  );
+}
+
+const landingHeadingFont = "var(--font-heading), var(--font-body), Inter, sans-serif";
+
+const fadeUp = keyframes`
+  from { opacity: 0; transform: translateY(22px); }
+  to { opacity: 1; transform: none; }
+`;
+
+const floatSlow = keyframes`
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-14px); }
+`;
+
+const sectionTitleSx = {
+  fontFamily: landingHeadingFont,
+  fontSize: { xs: "2rem", sm: "2.4rem", md: "2.85rem" },
+  lineHeight: 1.12,
+  fontWeight: 800,
+  letterSpacing: "-0.025em",
+} as const;
+
+function Eyebrow({ children, light = false }: { children: ReactNode; light?: boolean }) {
+  return (
+    <Stack direction="row" spacing={1} sx={{ alignItems: "center", alignSelf: "inherit" }}>
+      <Box sx={{ width: 22, height: 2, borderRadius: 2, bgcolor: "secondary.main" }} />
+      <Typography
+        variant="overline"
+        sx={{ color: light ? "#FFC27A" : "secondary.dark", fontWeight: 800, letterSpacing: 2, lineHeight: 1.6 }}
+      >
+        {children}
+      </Typography>
+    </Stack>
+  );
+}
+
+function Reveal({ children, delay = 0 }: { children: ReactNode; delay?: number }) {
+  const [node, setNode] = useState<HTMLDivElement | null>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    if (!node) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.12, rootMargin: "0px 0px -40px 0px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [node]);
+
+  return (
+    <Box
+      ref={setNode}
+      sx={{
+        height: "100%",
+        opacity: visible ? 1 : 0,
+        transform: visible ? "none" : "translateY(26px)",
+        transition: `opacity 700ms ease ${delay}ms, transform 700ms cubic-bezier(0.2, 0.7, 0.2, 1) ${delay}ms`,
+        "@media (prefers-reduced-motion: reduce)": { opacity: 1, transform: "none", transition: "none" },
       }}
     >
-      <Stack direction="row" sx={{ position: "absolute", top: 12, right: 12, zIndex: 3 }}>
-        <IconButton aria-label="Close virtual care check-in" onClick={onClose} sx={{ bgcolor: "rgba(255,255,255,0.9)", color: "text.primary", "&:hover": { bgcolor: "white" } }}>
-          <Close />
-        </IconButton>
-      </Stack>
-      <DialogContent sx={{ p: 0, height: "100%", overflow: "hidden" }}>
-        <VirtualCareAssistant />
-      </DialogContent>
-    </Dialog>
+      {children}
+    </Box>
   );
 }
 
 function LandingPage() {
+  const heroEnter = (delay: number) => ({
+    animation: `${fadeUp} 800ms cubic-bezier(0.2, 0.7, 0.2, 1) ${delay}ms both`,
+    "@media (prefers-reduced-motion: reduce)": { animation: "none" },
+  });
+
   return (
-    <Box component="main">
+    <Box component="main" sx={{ overflowX: "hidden" }}>
+      {/* Hero */}
       <Box
         component="section"
         sx={{
-          minHeight: { xs: 505, md: 557 },
+          minHeight: { xs: 620, md: 680 },
           display: "flex",
           alignItems: "center",
           position: "relative",
           overflow: "hidden",
           color: "white",
-          backgroundColor: "#115E59",
-          backgroundImage:
-            "linear-gradient(90deg, rgba(17, 94, 89, 0.98) 0%, rgba(17, 94, 89, 0.92) 38%, rgba(17, 94, 89, 0.48) 63%, rgba(17, 94, 89, 0.08) 100%), url('/assets/landing1.png')",
+          backgroundColor: "#0B4642",
+          backgroundImage: {
+            xs: "linear-gradient(180deg, rgba(11, 70, 66, 0.9) 0%, rgba(11, 70, 66, 0.82) 55%, rgba(11, 70, 66, 0.95) 100%), url('/assets/landing1.png')",
+            md: "linear-gradient(90deg, rgba(11, 70, 66, 0.98) 0%, rgba(17, 94, 89, 0.93) 36%, rgba(17, 94, 89, 0.5) 62%, rgba(17, 94, 89, 0.05) 100%), url('/assets/landing1.png')",
+          },
           backgroundPosition: { xs: "66% center", md: "center" },
           backgroundSize: "cover",
+          "&::before": {
+            content: "''",
+            position: "absolute",
+            width: 520,
+            height: 520,
+            left: -180,
+            bottom: -260,
+            borderRadius: "50%",
+            background: "radial-gradient(circle, rgba(240,149,55,0.28), transparent 68%)",
+            pointerEvents: "none",
+          },
           "&::after": {
             content: "''",
             position: "absolute",
             inset: 0,
-            background: "linear-gradient(180deg, transparent 65%, rgba(17, 94, 89, 0.34))",
+            background: "linear-gradient(180deg, transparent 62%, rgba(11, 70, 66, 0.45))",
             pointerEvents: "none",
           },
         }}
       >
-        <Container maxWidth="lg" sx={{ position: "relative", zIndex: 1, py: { xs: 6, md: 7.8 } }}>
-          <Stack spacing={1.8} sx={{ maxWidth: 640, textShadow: "0 2px 20px rgba(0,0,0,0.16)" }}>
+        <Container maxWidth="lg" sx={{ position: "relative", zIndex: 1, pt: { xs: 7, md: 8 }, pb: { xs: 13, md: 14 } }}>
+          <Stack spacing={{ xs: 2.5, md: 3 }} sx={{ maxWidth: 660 }}>
             <Chip
               icon={<HealthAndSafety sx={{ color: "#F09537 !important" }} />}
               label="Private care. Real connection."
-              sx={{ alignSelf: "flex-start", bgcolor: "rgba(255,255,255,0.12)", color: "white", border: "1px solid rgba(255,255,255,0.2)", backdropFilter: "blur(8px)" }}
+              sx={{
+                ...heroEnter(0),
+                alignSelf: "flex-start",
+                height: 34,
+                px: 0.5,
+                bgcolor: "rgba(255,255,255,0.1)",
+                color: "white",
+                border: "1px solid rgba(255,255,255,0.22)",
+                backdropFilter: "blur(10px)",
+              }}
             />
-            <Typography variant="h1" sx={{ maxWidth: 610, fontSize: { xs: "2.25rem", md: "2.6rem" }, lineHeight: 1.08 }}>
-              Mental healthcare that meets you where you are.
+            <Typography
+              variant="h1"
+              sx={{
+                ...heroEnter(100),
+                fontFamily: landingHeadingFont,
+                fontSize: { xs: "2.6rem", sm: "3.4rem", md: "4.1rem" },
+                lineHeight: 1.04,
+                fontWeight: 800,
+                letterSpacing: "-0.035em",
+                textShadow: "0 2px 24px rgba(0,0,0,0.18)",
+              }}
+            >
+              Mental healthcare that{" "}
+              <Box
+                component="span"
+                sx={{
+                  color: "#FFC27A",
+                  backgroundImage: "linear-gradient(90deg, rgba(240,149,55,0.55), rgba(240,149,55,0.15))",
+                  backgroundRepeat: "no-repeat",
+                  backgroundSize: "100% 0.16em",
+                  backgroundPosition: "0 92%",
+                }}
+              >
+                meets you where you are.
+              </Box>
             </Typography>
-            <Typography sx={{ maxWidth: 600, color: "rgba(255,255,255,0.84)", fontSize: { xs: 16, md: 17 }, lineHeight: 1.55 }}>
+            <Typography sx={{ ...heroEnter(200), maxWidth: 560, color: "rgba(255,255,255,0.86)", fontSize: { xs: 17, md: 19 }, lineHeight: 1.6 }}>
               Find a qualified therapist, counselor, psychologist, or psychiatrist and continue your care in one secure place.
             </Typography>
-            <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-              <Button component={NextLink} href="/register" variant="contained" color="secondary" size="large" startIcon={<PersonSearch />} sx={{ px: 3 }}>
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ ...heroEnter(300), pt: 0.5 }}>
+              <Button
+                component={NextLink}
+                href="/register"
+                variant="contained"
+                color="secondary"
+                size="large"
+                endIcon={<ArrowForward />}
+                sx={{
+                  px: 3.75,
+                  minHeight: 54,
+                  borderRadius: 999,
+                  fontSize: 16,
+                  boxShadow: "0 14px 32px rgba(240,149,55,0.38)",
+                  transition: "transform 180ms ease, box-shadow 180ms ease",
+                  "& .MuiButton-endIcon": { transition: "transform 180ms ease" },
+                  "&:hover": { transform: "translateY(-2px)", boxShadow: "0 18px 38px rgba(240,149,55,0.48)" },
+                  "&:hover .MuiButton-endIcon": { transform: "translateX(4px)" },
+                }}
+              >
                 Get started
               </Button>
-              <Button component={NextLink} href="/login" variant="outlined" size="large" startIcon={<Login />} sx={{ px: 3, color: "white", borderColor: "rgba(255,255,255,0.62)", bgcolor: "rgba(255,255,255,0.08)", "&:hover": { borderColor: "white", bgcolor: "rgba(255,255,255,0.14)" } }}>
+              <Button
+                component={NextLink}
+                href="/login"
+                variant="outlined"
+                size="large"
+                startIcon={<Login />}
+                sx={{
+                  px: 3.5,
+                  minHeight: 54,
+                  borderRadius: 999,
+                  fontSize: 16,
+                  color: "white",
+                  borderColor: "rgba(255,255,255,0.45)",
+                  bgcolor: "rgba(255,255,255,0.06)",
+                  backdropFilter: "blur(8px)",
+                  "&:hover": { borderColor: "white", bgcolor: "rgba(255,255,255,0.14)" },
+                }}
+              >
                 Sign in
               </Button>
             </Stack>
-            <Stack direction={{ xs: "column", sm: "row" }} spacing={{ xs: 1, sm: 2.5 }}>
+            <Stack direction="row" useFlexGap spacing={1} sx={{ ...heroEnter(420), flexWrap: "wrap", pt: 1 }}>
               {["Verified professionals", "Flexible virtual sessions", "Secure follow-up"].map((item) => (
-                <Stack key={item} direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
-                  <CheckCircle sx={{ fontSize: 18, color: "#F09537" }} />
-                  <Typography variant="body2" sx={{ color: "rgba(255,255,255,0.82)", fontWeight: 650 }}>{item}</Typography>
+                <Stack
+                  key={item}
+                  direction="row"
+                  spacing={0.75}
+                  sx={{ alignItems: "center", px: 1.5, py: 0.75, borderRadius: 999, bgcolor: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.14)" }}
+                >
+                  <CheckCircle sx={{ fontSize: 17, color: "#F09537" }} />
+                  <Typography variant="body2" sx={{ color: "rgba(255,255,255,0.9)", fontWeight: 650 }}>{item}</Typography>
                 </Stack>
               ))}
             </Stack>
@@ -800,107 +1224,153 @@ function LandingPage() {
         </Container>
       </Box>
 
-      <Container maxWidth="lg" sx={{ mt: { xs: -4, md: -5 }, position: "relative", zIndex: 2 }}>
-        <Grid container spacing={0.65}>
-          {[
-            { label: "Qualified care", value: "Verified", helper: "Professional profiles are reviewed before they appear.", icon: <Shield /> },
-            { label: "Your choice", value: "4 care types", helper: "Therapy, counseling, psychology, and psychiatry.", icon: <Psychology /> },
-            { label: "Wherever you are", value: "Virtual", helper: "Book and attend care from a comfortable place.", icon: <Videocam /> },
-          ].map((item, index) => (
-            <Grid size={{ xs: 12, md: 4 }} key={item.label}>
-              <Paper
+      {/* Highlights strip */}
+      <Container maxWidth="lg" sx={{ mt: { xs: -12, md: -13 }, position: "relative", zIndex: 2 }}>
+        <Paper
+          elevation={0}
+          sx={{
+            ...heroEnter(500),
+            borderRadius: 4,
+            overflow: "hidden",
+            bgcolor: "rgba(255,255,255,0.94)",
+            backdropFilter: "blur(18px) saturate(160%)",
+            border: "1px solid rgba(255,255,255,0.9)",
+            boxShadow: "0 30px 70px rgba(11,70,66,0.16), 0 2px 6px rgba(20,33,61,0.05)",
+          }}
+        >
+          <Grid container>
+            {[
+              { label: "Qualified care", value: "Verified", helper: "Professional profiles are reviewed before they appear.", icon: <Shield /> },
+              { label: "Your choice", value: "4 care types", helper: "Therapy, counseling, psychology, and psychiatry.", icon: <Psychology /> },
+              { label: "Wherever you are", value: "Virtual", helper: "Book and attend care from a comfortable place.", icon: <Videocam /> },
+            ].map((item, index) => (
+              <Grid
+                size={{ xs: 12, md: 4 }}
+                key={item.label}
                 sx={{
-                  position: "relative",
-                  height: "100%",
-                  minHeight: { xs: 118, md: 112 },
-                  overflow: "hidden",
-                  p: { xs: 1.4, md: 1.55 },
-                  borderRadius: 0,
-                  border: "1px solid rgba(255,255,255,0.82)",
-                  background: index === 1
-                    ? "linear-gradient(138deg, rgba(255,255,255,0.96) 0%, rgba(255,244,226,0.82) 54%, rgba(255,255,255,0.72) 100%)"
-                    : "linear-gradient(138deg, rgba(255,255,255,0.96) 0%, rgba(224,243,241,0.8) 54%, rgba(255,255,255,0.72) 100%)",
-                  backdropFilter: "blur(20px) saturate(150%)",
-                  WebkitBackdropFilter: "blur(20px) saturate(150%)",
-                  boxShadow: "0 22px 48px rgba(20,33,61,0.13), inset 0 1px 0 rgba(255,255,255,0.95), inset 0 -1px 0 rgba(17,94,89,0.08)",
-                  transition: "transform 180ms ease, box-shadow 180ms ease",
-                  "&::before": {
-                    content: "''",
-                    position: "absolute",
-                    width: "72%",
-                    height: "180%",
-                    top: "-82%",
-                    left: "-34%",
-                    transform: "rotate(28deg)",
-                    background: "linear-gradient(90deg, transparent, rgba(255,255,255,0.72), transparent)",
-                    pointerEvents: "none",
-                  },
-                  "&::after": {
-                    content: "''",
-                    position: "absolute",
-                    width: 112,
-                    height: 112,
-                    right: -44,
-                    bottom: -52,
-                    borderRadius: "50%",
-                    bgcolor: index === 1 ? "rgba(240,149,55,0.14)" : "rgba(17,94,89,0.1)",
-                    filter: "blur(2px)",
-                    pointerEvents: "none",
-                  },
-                  "&:hover": {
-                    transform: "translateY(-6px)",
-                    boxShadow: "0 30px 58px rgba(20,33,61,0.18), inset 0 1px 0 white",
-                  },
+                  borderTop: { xs: index ? "1px solid rgba(20,33,61,0.07)" : 0, md: 0 },
+                  borderLeft: { md: index ? "1px solid rgba(20,33,61,0.07)" : 0 },
                 }}
               >
-                <Stack direction="row" spacing={1.35} sx={{ position: "relative", zIndex: 1, height: "100%", alignItems: "center" }}>
-                  <Avatar
+                <Stack
+                  direction="row"
+                  spacing={2}
+                  sx={{
+                    p: { xs: 2.5, md: 3.25 },
+                    height: "100%",
+                    alignItems: "flex-start",
+                    transition: "background-color 200ms ease",
+                    "&:hover": { bgcolor: index === 1 ? "rgba(240,149,55,0.05)" : "rgba(17,94,89,0.04)" },
+                    "&:hover .highlight-icon": { transform: "scale(1.08) rotate(-4deg)" },
+                  }}
+                >
+                  <Box
+                    className="highlight-icon"
                     sx={{
-                      width: 40,
-                      height: 40,
+                      width: 52,
+                      height: 52,
                       flexShrink: 0,
-                      bgcolor: index === 1 ? "secondary.main" : "primary.main",
+                      display: "grid",
+                      placeItems: "center",
+                      borderRadius: 3,
                       color: "white",
-                      boxShadow: index === 1 ? "0 10px 22px rgba(240,149,55,0.28)" : "0 10px 22px rgba(17,94,89,0.24)",
+                      background: index === 1 ? "linear-gradient(135deg, #F6AE5F, #E07F1E)" : "linear-gradient(135deg, #1A7A72, #0B4642)",
+                      boxShadow: index === 1 ? "0 12px 24px rgba(240,149,55,0.3)" : "0 12px 24px rgba(17,94,89,0.26)",
+                      transition: "transform 220ms ease",
                     }}
                   >
                     {item.icon}
-                  </Avatar>
-                  <Stack spacing={0.05} sx={{ minWidth: 0 }}>
-                    <Typography variant="overline" sx={{ color: "primary.main", fontWeight: 900, letterSpacing: 1, lineHeight: 1.4 }}>{item.label}</Typography>
-                    <Typography variant="h5" sx={{ fontSize: "1.2rem", lineHeight: 1.25 }}>{item.value}</Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ fontSize: "0.78rem", lineHeight: 1.4 }}>{item.helper}</Typography>
+                  </Box>
+                  <Stack spacing={0.4} sx={{ minWidth: 0 }}>
+                    <Typography variant="overline" sx={{ color: "text.secondary", fontWeight: 800, letterSpacing: 1.4, lineHeight: 1.5 }}>{item.label}</Typography>
+                    <Typography sx={{ fontFamily: landingHeadingFont, fontWeight: 800, fontSize: "1.45rem", lineHeight: 1.15, color: "text.primary", letterSpacing: "-0.01em" }}>
+                      {item.value}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.55 }}>{item.helper}</Typography>
                   </Stack>
                 </Stack>
-              </Paper>
-            </Grid>
-          ))}
-        </Grid>
+              </Grid>
+            ))}
+          </Grid>
+        </Paper>
       </Container>
 
-      <Box id="services" component="section" sx={{ py: { xs: 9, md: 13 } }}>
+      {/* Services */}
+      <Box id="services" component="section" sx={{ py: { xs: 10, md: 14 }, scrollMarginTop: 80 }}>
         <Container maxWidth="lg">
-          <Stack spacing={5}>
-            <Stack spacing={1.5} sx={{ maxWidth: 720 }}>
-              <Typography variant="overline" sx={{ color: "secondary.main", fontWeight: 850, letterSpacing: 1.5 }}>Care designed around you</Typography>
-              <Typography variant="h2">Support for the moments that matter.</Typography>
-              <Typography color="text.secondary" sx={{ fontSize: 18, lineHeight: 1.75 }}>
-                From your first conversation to ongoing follow-up, the platform keeps every step simple, connected, and private.
-              </Typography>
-            </Stack>
+          <Stack spacing={{ xs: 5, md: 7 }}>
+            <Reveal>
+              <Stack spacing={2} sx={{ maxWidth: 720, mx: "auto", textAlign: "center", alignItems: "center" }}>
+                <Eyebrow>Care designed around you</Eyebrow>
+                <Typography variant="h2" sx={sectionTitleSx}>Support for the moments that matter.</Typography>
+                <Typography color="text.secondary" sx={{ fontSize: { xs: 16.5, md: 18 }, lineHeight: 1.75, maxWidth: 620 }}>
+                  From your first conversation to ongoing follow-up, the platform keeps every step simple, connected, and private.
+                </Typography>
+              </Stack>
+            </Reveal>
             <Grid container spacing={2.5}>
               {[
                 [<Psychology key="therapy" />, "Therapy & counseling", "Talk with professionals who support anxiety, depression, trauma, relationships, and everyday wellbeing."],
                 [<Videocam key="virtual" />, "Virtual appointments", "Meet your provider from home with flexible session options and a clear appointment schedule."],
                 [<Forum key="followup" />, "Continuous support", "Keep care moving with secure messages, reminders, and clinician-shared summaries."],
                 [<Shield key="privacy" />, "Private by design", "Role-based access keeps sensitive information visible only to the people involved in your care."],
-              ].map(([icon, title, description]) => (
+              ].map(([icon, title, description], index) => (
                 <Grid size={{ xs: 12, sm: 6, md: 3 }} key={String(title)}>
-                  <Paper variant="outlined" sx={{ p: 3, height: "100%", borderRadius: 2.5, transition: "transform 180ms ease, box-shadow 180ms ease", "&:hover": { transform: "translateY(-5px)", boxShadow: "0 20px 42px rgba(20,33,61,0.1)" } }}>
-                    <Avatar sx={{ width: 50, height: 50, bgcolor: "rgba(17,94,89,0.1)", color: "primary.main", mb: 2.5 }}>{icon}</Avatar>
-                    <Typography variant="h6">{title}</Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mt: 1.2, lineHeight: 1.75 }}>{description}</Typography>
-                  </Paper>
+                  <Reveal delay={index * 90}>
+                    <Paper
+                      elevation={0}
+                      sx={{
+                        position: "relative",
+                        overflow: "hidden",
+                        p: 3.5,
+                        height: "100%",
+                        borderRadius: 4,
+                        bgcolor: "white",
+                        border: "1px solid rgba(20,33,61,0.07)",
+                        boxShadow: "0 1px 2px rgba(20,33,61,0.04)",
+                        transition: "transform 240ms ease, box-shadow 240ms ease, border-color 240ms ease",
+                        "&::before": {
+                          content: "''",
+                          position: "absolute",
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          height: 4,
+                          background: "linear-gradient(90deg, #115E59, #F09537)",
+                          transform: "scaleX(0)",
+                          transformOrigin: "left",
+                          transition: "transform 320ms ease",
+                        },
+                        "&:hover": {
+                          transform: "translateY(-6px)",
+                          borderColor: "rgba(17,94,89,0.18)",
+                          boxShadow: "0 26px 50px rgba(11,70,66,0.12)",
+                        },
+                        "&:hover::before": { transform: "scaleX(1)" },
+                        "&:hover .service-icon": { bgcolor: "primary.main", color: "white" },
+                      }}
+                    >
+                      <Box
+                        className="service-icon"
+                        sx={{
+                          width: 56,
+                          height: 56,
+                          display: "grid",
+                          placeItems: "center",
+                          borderRadius: 3,
+                          bgcolor: "rgba(17,94,89,0.08)",
+                          color: "primary.main",
+                          mb: 3,
+                          transition: "background-color 240ms ease, color 240ms ease",
+                          "& svg": { fontSize: 28 },
+                        }}
+                      >
+                        {icon}
+                      </Box>
+                      <Typography variant="h6" sx={{ fontFamily: landingHeadingFont, fontWeight: 750, fontSize: "1.15rem", letterSpacing: "-0.01em" }}>{title}</Typography>
+                      <Typography variant="body2" color="text.secondary" sx={{ mt: 1.25, lineHeight: 1.75, fontSize: 14.5 }}>{description}</Typography>
+                    </Paper>
+                  </Reveal>
                 </Grid>
               ))}
             </Grid>
@@ -908,75 +1378,242 @@ function LandingPage() {
         </Container>
       </Box>
 
-      <Box component="section" sx={{ bgcolor: "white", py: { xs: 9, md: 12 } }}>
+      {/* Steps */}
+      <Box component="section" sx={{ bgcolor: "white", py: { xs: 10, md: 14 }, borderTop: "1px solid rgba(20,33,61,0.05)", borderBottom: "1px solid rgba(20,33,61,0.05)" }}>
         <Container maxWidth="lg">
-          <Grid container spacing={{ xs: 5, md: 8 }} sx={{ alignItems: "center" }}>
+          <Grid container spacing={{ xs: 6, md: 10 }} sx={{ alignItems: "center" }}>
             <Grid size={{ xs: 12, md: 5 }}>
-              <Stack spacing={2}>
-                <Typography variant="overline" sx={{ color: "secondary.main", fontWeight: 850, letterSpacing: 1.5 }}>Simple from the start</Typography>
-                <Typography variant="h2">The right care in three clear steps.</Typography>
-                <Typography color="text.secondary" sx={{ fontSize: 18, lineHeight: 1.75 }}>
-                  You stay in control of who you see, how you meet, and what happens next.
-                </Typography>
-                <Button component={NextLink} href="/register" variant="contained" sx={{ alignSelf: "flex-start", mt: 1 }}>Create your account</Button>
-              </Stack>
+              <Reveal>
+                <Stack spacing={2.25}>
+                  <Eyebrow>Simple from the start</Eyebrow>
+                  <Typography variant="h2" sx={sectionTitleSx}>The right care in three clear steps.</Typography>
+                  <Typography color="text.secondary" sx={{ fontSize: { xs: 16.5, md: 18 }, lineHeight: 1.75 }}>
+                    You stay in control of who you see, how you meet, and what happens next.
+                  </Typography>
+                  <Button
+                    component={NextLink}
+                    href="/register"
+                    variant="contained"
+                    size="large"
+                    endIcon={<ArrowForward />}
+                    sx={{
+                      alignSelf: "flex-start",
+                      mt: 1,
+                      px: 3,
+                      minHeight: 50,
+                      borderRadius: 999,
+                      boxShadow: "0 12px 26px rgba(17,94,89,0.24)",
+                      "& .MuiButton-endIcon": { transition: "transform 180ms ease" },
+                      "&:hover .MuiButton-endIcon": { transform: "translateX(4px)" },
+                    }}
+                  >
+                    Create your account
+                  </Button>
+                </Stack>
+              </Reveal>
             </Grid>
             <Grid size={{ xs: 12, md: 7 }}>
-              <Stack spacing={2}>
-                {[
-                  ["01", "Tell us what you need", "Create a private account and choose the kind of support you are looking for."],
-                  ["02", "Choose your professional", "Compare specialty, language, location, fee, and virtual availability."],
-                  ["03", "Start and continue care", "Request a session, meet securely, and keep follow-up in one place."],
-                ].map(([step, title, description]) => (
-                  <Paper key={step} variant="outlined" sx={{ p: 2.5, borderRadius: 2.5 }}>
-                    <Stack direction="row" spacing={2.5} sx={{ alignItems: "flex-start" }}>
-                      <Avatar sx={{ bgcolor: "primary.main", fontWeight: 850 }}>{step}</Avatar>
-                      <Box>
-                        <Typography variant="h6">{title}</Typography>
-                        <Typography color="text.secondary" sx={{ mt: 0.6, lineHeight: 1.65 }}>{description}</Typography>
-                      </Box>
-                    </Stack>
-                  </Paper>
-                ))}
-              </Stack>
+              <Box sx={{ position: "relative" }}>
+                <Box
+                  aria-hidden
+                  sx={{
+                    position: "absolute",
+                    left: { xs: 25, sm: 27 },
+                    top: 40,
+                    bottom: 40,
+                    width: 2,
+                    background: "linear-gradient(180deg, #115E59, rgba(240,149,55,0.9))",
+                    opacity: 0.35,
+                  }}
+                />
+                <Stack spacing={2.5}>
+                  {[
+                    ["01", "Tell us what you need", "Create a private account and choose the kind of support you are looking for."],
+                    ["02", "Choose your professional", "Compare specialty, language, location, fee, and virtual availability."],
+                    ["03", "Start and continue care", "Request a session, meet securely, and keep follow-up in one place."],
+                  ].map(([step, title, description], index) => (
+                    <Reveal key={step} delay={index * 120}>
+                      <Stack
+                        direction="row"
+                        spacing={{ xs: 2, sm: 3 }}
+                        sx={{
+                          alignItems: "flex-start",
+                          "&:hover .step-number": { bgcolor: "primary.main", color: "white", borderColor: "primary.main" },
+                          "&:hover .step-card": { borderColor: "rgba(17,94,89,0.2)", boxShadow: "0 18px 40px rgba(11,70,66,0.1)", transform: "translateX(4px)" },
+                        }}
+                      >
+                        <Box
+                          className="step-number"
+                          sx={{
+                            position: "relative",
+                            zIndex: 1,
+                            flexShrink: 0,
+                            width: { xs: 52, sm: 56 },
+                            height: { xs: 52, sm: 56 },
+                            display: "grid",
+                            placeItems: "center",
+                            borderRadius: "50%",
+                            bgcolor: "white",
+                            color: "primary.main",
+                            border: "2px solid",
+                            borderColor: index === 2 ? "secondary.main" : "primary.main",
+                            fontFamily: landingHeadingFont,
+                            fontWeight: 800,
+                            fontSize: 17,
+                            boxShadow: "0 0 0 6px white",
+                            transition: "all 220ms ease",
+                          }}
+                        >
+                          {step}
+                        </Box>
+                        <Box
+                          className="step-card"
+                          sx={{
+                            flexGrow: 1,
+                            p: { xs: 2.25, sm: 2.75 },
+                            borderRadius: 3.5,
+                            bgcolor: "#F7F9FA",
+                            border: "1px solid rgba(20,33,61,0.06)",
+                            transition: "all 240ms ease",
+                          }}
+                        >
+                          <Typography variant="h6" sx={{ fontFamily: landingHeadingFont, fontWeight: 750, letterSpacing: "-0.01em" }}>{title}</Typography>
+                          <Typography color="text.secondary" sx={{ mt: 0.75, lineHeight: 1.65 }}>{description}</Typography>
+                        </Box>
+                      </Stack>
+                    </Reveal>
+                  ))}
+                </Stack>
+              </Box>
             </Grid>
           </Grid>
         </Container>
       </Box>
 
-      <Box id="virtual-care" component="section" sx={{ py: { xs: 8, md: 10 } }}>
+      {/* Call to action */}
+      <Box id="virtual-care" component="section" sx={{ py: { xs: 9, md: 12 } }}>
         <Container maxWidth="lg">
-          <Paper sx={{ position: "relative", overflow: "hidden", bgcolor: "#115E59", color: "white", borderRadius: 3, p: { xs: 3.5, md: 6 }, boxShadow: "0 28px 65px rgba(17,94,89,0.2)" }}>
-            <Box sx={{ position: "absolute", width: 260, height: 260, borderRadius: "50%", bgcolor: "rgba(240,149,55,0.13)", right: -70, top: -100 }} />
-            <Grid container spacing={4} sx={{ position: "relative", alignItems: "center" }}>
-              <Grid size={{ xs: 12, md: 8 }}>
-                <Stack spacing={1.5}>
-                  <Typography variant="overline" sx={{ color: "#F09537", fontWeight: 850, letterSpacing: 1.5 }}>Ready when you are</Typography>
-                  <Typography variant="h3" sx={{ color: "white" }}>Take the first step toward feeling better.</Typography>
-                  <Typography sx={{ maxWidth: 680, color: "rgba(255,255,255,0.76)", fontSize: 17, lineHeight: 1.7 }}>
-                    Create your account, explore verified professionals, and choose care that fits your life.
-                  </Typography>
-                </Stack>
+          <Reveal>
+            <Paper
+              elevation={0}
+              sx={{
+                position: "relative",
+                overflow: "hidden",
+                color: "white",
+                borderRadius: { xs: 4, md: 5 },
+                p: { xs: 4, md: 7 },
+                background: "linear-gradient(125deg, #0B4642 0%, #115E59 52%, #1B7D74 100%)",
+                boxShadow: "0 34px 80px rgba(11,70,66,0.28)",
+              }}
+            >
+              <Box
+                aria-hidden
+                sx={{
+                  position: "absolute",
+                  width: 340,
+                  height: 340,
+                  borderRadius: "50%",
+                  right: -90,
+                  top: -150,
+                  background: "radial-gradient(circle, rgba(240,149,55,0.35), rgba(240,149,55,0) 70%)",
+                  animation: `${floatSlow} 9s ease-in-out infinite`,
+                  "@media (prefers-reduced-motion: reduce)": { animation: "none" },
+                }}
+              />
+              <Box aria-hidden sx={{ position: "absolute", width: 420, height: 420, borderRadius: "50%", border: "1px solid rgba(255,255,255,0.09)", left: -160, bottom: -260 }} />
+              <Box aria-hidden sx={{ position: "absolute", width: 260, height: 260, borderRadius: "50%", border: "1px solid rgba(255,255,255,0.08)", left: -80, bottom: -180 }} />
+              <Grid container spacing={{ xs: 2, md: 6 }} sx={{ position: "relative", alignItems: "center" }}>
+                <Grid size={{ xs: 12, md: 7 }}>
+                  <Stack spacing={2}>
+                    <Eyebrow light>Ready when you are</Eyebrow>
+                    <Typography variant="h3" sx={{ ...sectionTitleSx, color: "white", fontSize: { xs: "2rem", md: "2.7rem" } }}>
+                      Take the first step toward feeling better.
+                    </Typography>
+                    <Typography sx={{ maxWidth: 560, color: "rgba(255,255,255,0.8)", fontSize: { xs: 16.5, md: 18 }, lineHeight: 1.7 }}>
+                      Create your account, explore verified professionals, and choose care that fits your life.
+                    </Typography>
+                  <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ pt: 1.5 }}>
+                    <Button
+                      component={NextLink}
+                      href="/register"
+                      variant="contained"
+                      color="secondary"
+                      size="large"
+                      endIcon={<ArrowForward />}
+                      sx={{
+                        minHeight: 54,
+                        borderRadius: 999,
+                        fontSize: 16,
+                        boxShadow: "0 14px 30px rgba(240,149,55,0.35)",
+                        transition: "transform 180ms ease, box-shadow 180ms ease",
+                        "&:hover": { transform: "translateY(-2px)", boxShadow: "0 18px 36px rgba(240,149,55,0.45)" },
+                      }}
+                    >
+                      Find a professional
+                    </Button>
+                    <Button
+                      component={NextLink}
+                      href="/login"
+                      variant="outlined"
+                      size="large"
+                      sx={{
+                        minHeight: 54,
+                        borderRadius: 999,
+                        fontSize: 16,
+                        color: "white",
+                        borderColor: "rgba(255,255,255,0.4)",
+                        "&:hover": { borderColor: "white", bgcolor: "rgba(255,255,255,0.1)" },
+                      }}
+                    >
+                      I already have an account
+                    </Button>
+                  </Stack>
+                  </Stack>
+                </Grid>
+                <Grid size={{ xs: 12, md: 5 }}>
+                  <Box
+                    sx={{
+                      position: "relative",
+                      mx: "auto",
+                      my: { md: -3 },
+                      width: { xs: "78%", sm: 300, md: "100%" },
+                      maxWidth: 360,
+                      aspectRatio: "727 / 904",
+                      "&::before": {
+                        content: "''",
+                        position: "absolute",
+                        inset: "12% 6%",
+                        borderRadius: "50%",
+                        background: "radial-gradient(circle, rgba(74,222,128,0.22), rgba(74,222,128,0) 70%)",
+                        filter: "blur(10px)",
+                      },
+                    }}
+                  >
+                    <Image
+                      src="/assets/kenya-network.svg"
+                      alt="Network map of Kenya showing connected care locations"
+                      fill
+                      unoptimized
+                      sizes="(max-width: 900px) 300px, 360px"
+                      style={{ objectFit: "contain", filter: "drop-shadow(0 18px 40px rgba(0,0,0,0.25))" }}
+                    />
+                  </Box>
+                </Grid>
               </Grid>
-              <Grid size={{ xs: 12, md: 4 }}>
-                <Stack direction={{ xs: "column", sm: "row", md: "column" }} spacing={1.3}>
-                  <Button component={NextLink} href="/register" variant="contained" color="secondary" size="large">Find a professional</Button>
-                  <Button component={NextLink} href="/login" variant="outlined" size="large" sx={{ color: "white", borderColor: "rgba(255,255,255,0.5)" }}>I already have an account</Button>
-                </Stack>
-              </Grid>
-            </Grid>
-          </Paper>
+            </Paper>
+          </Reveal>
         </Container>
       </Box>
 
-      <Box component="footer" sx={{ bgcolor: "#115E59", color: "white", py: 4 }}>
+      {/* Footer */}
+      <Box component="footer" sx={{ bgcolor: "#0B4642", color: "white", py: { xs: 4, md: 5 } }}>
         <Container maxWidth="lg">
-          <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ alignItems: { sm: "center" }, justifyContent: "space-between" }}>
-            <Stack direction="row" spacing={1.2} sx={{ alignItems: "center" }}>
-              <Box sx={{ display: "flex", bgcolor: "white", borderRadius: 1, px: 0.75, py: 0.35 }}>
-                <BrandLogo width={150} />
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={2.5} sx={{ alignItems: { sm: "center" }, justifyContent: "space-between" }}>
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={{ xs: 1.5, sm: 2 }} sx={{ alignItems: { sm: "center" } }}>
+              <Box sx={{ display: "flex", alignSelf: "flex-start", bgcolor: "white", borderRadius: 2, px: 1, py: 0.5 }}>
+                <BrandLogo width={140} />
               </Box>
-              <Typography variant="body2" sx={{ color: "rgba(255,255,255,0.62)" }}>Secure mental healthcare, wherever you are.</Typography>
+              <Typography variant="body2" sx={{ color: "rgba(255,255,255,0.7)" }}>Secure mental healthcare, wherever you are.</Typography>
             </Stack>
             <Typography variant="body2" sx={{ color: "rgba(255,255,255,0.55)" }}>© {new Date().getFullYear()}. Your care, connected.</Typography>
           </Stack>
@@ -1059,14 +1696,10 @@ function backendAppointmentToAppointment(appointment: BackendAppointment): Appoi
     reason: appointment.client_reason || "Service request",
     declineReason: appointment.cancellation_reason,
     meetingUrl: appointment.meeting_url,
+    feeCents: appointment.fee_cents,
+    currency: appointment.currency,
+    paymentStatus: appointment.payment_status,
   };
-}
-
-function localDateTimeInputValue(value?: string | null) {
-  const date = value ? new Date(value) : new Date(Date.now() + 60 * 60 * 1000);
-  if (Number.isNaN(date.getTime())) return "";
-  const offsetDate = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-  return offsetDate.toISOString().slice(0, 16);
 }
 
 function formatRole(role: string) {
@@ -1589,6 +2222,205 @@ function AdminGreetingCard({ user }: { user: AuthUser }) {
   );
 }
 
+type PatientAppointmentTab = "scheduled" | "pending" | "history";
+
+
+const patientHeadingFont = "var(--font-heading), var(--font-body), Inter, sans-serif";
+
+const patientCardSx = {
+  borderRadius: 3,
+  border: "1px solid rgba(20,33,61,0.07)",
+  boxShadow: "0 1px 2px rgba(20,33,61,0.04), 0 8px 24px rgba(20,33,61,0.04)",
+} as const;
+
+function appointmentDateParts(value?: string | null) {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return null;
+
+  return {
+    month: new Intl.DateTimeFormat("en", { month: "short" }).format(date),
+    day: new Intl.DateTimeFormat("en", { day: "numeric" }).format(date),
+    weekday: new Intl.DateTimeFormat("en", { weekday: "long" }).format(date),
+    time: new Intl.DateTimeFormat("en", { timeStyle: "short" }).format(date),
+    full: new Intl.DateTimeFormat("en", { dateStyle: "long" }).format(date),
+  };
+}
+
+function appointmentSpecialty(appointment: BackendAppointment) {
+  return appointment.professional.specialties?.[0]?.name ?? formatRole(appointment.professional.professional_type);
+}
+
+function patientStatus(appointment: BackendAppointment, now: number): { label: string; color: string; bg: string } {
+  if (appointment.status === "confirmed" && sessionJoinState(appointment, now) === "closed") {
+    return { label: "Not attended", color: "#B42318", bg: "#FDECEA" };
+  }
+  const paid = appointment.payment_status === "paid" || appointment.fee_cents === 0;
+
+  switch (appointment.status) {
+    case "pending_payment":
+      return paid
+        ? { label: "Awaiting doctor", color: "#2563A9", bg: "#E8F1FC" }
+        : { label: "Payment due", color: "#B45309", bg: "#FFF0D9" };
+    case "confirmed":
+      return { label: "Confirmed", color: "#0F766E", bg: "#DDF5F1" };
+    case "in_progress":
+      return { label: "In progress", color: "#0F766E", bg: "#DDF5F1" };
+    case "completed":
+      return { label: "Completed", color: "#475569", bg: "#EEF2F6" };
+    case "declined":
+      return { label: "Declined", color: "#B42318", bg: "#FDECEA" };
+    case "no_show":
+      return { label: "Missed", color: "#B42318", bg: "#FDECEA" };
+    default:
+      return { label: "Cancelled", color: "#64748B", bg: "#EEF2F6" };
+  }
+}
+
+function needsPayment(appointment: BackendAppointment) {
+  return appointment.status === "pending_payment" && appointment.payment_status !== "paid" && appointment.fee_cents > 0;
+}
+
+function PatientSectionHeader({ title, helper, action }: { title: string; helper?: string; action?: ReactNode }) {
+  return (
+    <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ justifyContent: "space-between", alignItems: { sm: "flex-end" } }}>
+      <Box>
+        <Typography component="h2" sx={{ fontFamily: patientHeadingFont, fontWeight: 800, fontSize: { xs: "1.2rem", md: "1.3rem" }, letterSpacing: "-0.01em" }}>
+          {title}
+        </Typography>
+        {helper ? <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>{helper}</Typography> : null}
+      </Box>
+      {action}
+    </Stack>
+  );
+}
+
+function PatientStatTile({
+  icon,
+  label,
+  value,
+  helper,
+  tone,
+  onClick,
+}: {
+  icon: ReactNode;
+  label: string;
+  value: string;
+  helper: string;
+  tone: DashboardTone;
+  onClick?: () => void;
+}) {
+  const colors = dashboardTones[tone];
+
+  return (
+    <Paper
+      component={onClick ? "button" : "div"}
+      onClick={onClick}
+      sx={{
+        ...patientCardSx,
+        width: "100%",
+        height: "100%",
+        p: 2.25,
+        textAlign: "left",
+        font: "inherit",
+        cursor: onClick ? "pointer" : "default",
+        transition: "border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease",
+        "&:hover": onClick ? { borderColor: colors.main, transform: "translateY(-2px)", boxShadow: `0 12px 28px ${colors.glow}` } : undefined,
+        "&:focus-visible": { outline: `2px solid ${colors.main}`, outlineOffset: 2 },
+      }}
+    >
+      <Stack direction={{ xs: "column", sm: "row" }} spacing={{ xs: 1.25, sm: 1.75 }} sx={{ alignItems: { xs: "flex-start", sm: "center" } }}>
+        <Box sx={{ width: 46, height: 46, borderRadius: 2, display: "grid", placeItems: "center", bgcolor: colors.soft, color: colors.main, flexShrink: 0 }}>
+          {icon}
+        </Box>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography sx={{ fontFamily: patientHeadingFont, fontSize: 26, fontWeight: 800, lineHeight: 1.1, color: "text.primary" }}>{value}</Typography>
+          <Typography variant="body2" sx={{ fontWeight: 700, color: "text.primary" }}>{label}</Typography>
+          <Typography variant="caption" color="text.secondary" sx={{ display: "block", lineHeight: 1.4 }}>{helper}</Typography>
+        </Box>
+      </Stack>
+    </Paper>
+  );
+}
+
+function PatientAppointmentRow({ appointment, now, onPay }: { appointment: BackendAppointment; now: number; onPay: (appointment: BackendAppointment) => void }) {
+  const parts = appointmentDateParts(appointment.starts_at);
+  const status = patientStatus(appointment, now);
+  const joinState = sessionJoinState(appointment, now);
+  const mode = appointment.session_mode === "physical" ? "In person" : "Virtual";
+  const duration = formatMeetingDuration(appointment.meeting?.duration_seconds);
+
+  return (
+    <Stack
+      direction="row"
+      spacing={{ xs: 1.5, sm: 2 }}
+      sx={{
+        alignItems: "center",
+        px: { xs: 1.5, sm: 2 },
+        py: 1.5,
+        borderRadius: 2,
+        transition: "background-color 140ms ease",
+        "&:hover": { bgcolor: "rgba(17,94,89,0.035)" },
+      }}
+    >
+      <Box sx={{ width: 54, flexShrink: 0, textAlign: "center", py: 0.75, borderRadius: 2, bgcolor: "#F3F6F7", border: "1px solid rgba(20,33,61,0.06)" }}>
+        <Typography sx={{ fontSize: 11, fontWeight: 800, letterSpacing: 1, textTransform: "uppercase", color: "secondary.dark", lineHeight: 1.2 }}>
+          {parts?.month ?? "TBA"}
+        </Typography>
+        <Typography sx={{ fontFamily: patientHeadingFont, fontSize: 20, fontWeight: 800, lineHeight: 1.15, color: "text.primary" }}>
+          {parts?.day ?? "–"}
+        </Typography>
+      </Box>
+
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography sx={{ fontWeight: 750 }} noWrap>{appointment.professional.name}</Typography>
+        <Typography variant="body2" color="text.secondary" noWrap>
+          <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>{appointmentSpecialty(appointment)} · </Box>
+          {parts ? `${parts.weekday.slice(0, 3)} ${parts.time}` : "Time to be agreed"} · {mode}
+        </Typography>
+        {duration ? (
+          <Typography variant="caption" sx={{ display: "flex", alignItems: "center", gap: 0.5, color: "primary.main", fontWeight: 700 }}>
+            <Schedule sx={{ fontSize: 14 }} /> Session lasted {duration}
+          </Typography>
+        ) : null}
+        {appointment.status === "declined" && appointment.cancellation_reason ? (
+          <Typography variant="caption" color="text.secondary" sx={{ display: "block" }} noWrap>
+            Reason: {appointment.cancellation_reason}
+          </Typography>
+        ) : null}
+      </Box>
+
+      <Box
+        component="span"
+        sx={{ display: { xs: "none", sm: "inline-flex" }, px: 1.25, py: 0.4, borderRadius: 999, fontSize: 12.5, fontWeight: 750, color: status.color, bgcolor: status.bg, whiteSpace: "nowrap" }}
+      >
+        {status.label}
+      </Box>
+
+      <Box sx={{ width: { xs: "auto", sm: 112 }, display: "flex", justifyContent: "flex-end", flexShrink: 0 }}>
+        {needsPayment(appointment) ? (
+          <Button size="small" variant="contained" color="secondary" startIcon={<Paid />} onClick={() => onPay(appointment)} sx={{ borderRadius: 999, color: "white", whiteSpace: "nowrap" }}>
+            Pay now
+          </Button>
+        ) : joinState === "open" ? (
+          <Button size="small" variant="contained" startIcon={<Videocam />} component={NextLink} href={sessionRoomHref(appointment.id)} sx={{ borderRadius: 999, whiteSpace: "nowrap" }}>
+            Join
+          </Button>
+        ) : joinState === "early" ? (
+          <Typography variant="caption" color="text.secondary" sx={{ textAlign: "right", lineHeight: 1.3 }}>
+            Room opens
+            <br />
+            10 min before
+          </Typography>
+        ) : (
+          <Box component="span" sx={{ display: { xs: "inline-flex", sm: "none" }, px: 1, py: 0.3, borderRadius: 999, fontSize: 12, fontWeight: 750, color: status.color, bgcolor: status.bg, whiteSpace: "nowrap" }}>
+            {status.label}
+          </Box>
+        )}
+      </Box>
+    </Stack>
+  );
+}
+
 function ClientDashboard({
   user,
   accessToken,
@@ -1604,17 +2436,31 @@ function ClientDashboard({
   const [availableDoctors, setAvailableDoctors] = useState<Professional[]>([]);
   const [doctorLoadStatus, setDoctorLoadStatus] = useState<"loading" | "ready" | "error">("loading");
   const [doctorLoadError, setDoctorLoadError] = useState<string | null>(null);
-  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [appointmentRecords, setAppointmentRecords] = useState<BackendAppointment[]>([]);
   const [appointmentLoadStatus, setAppointmentLoadStatus] = useState<"loading" | "ready" | "error">("loading");
   const [appointmentLoadError, setAppointmentLoadError] = useState<string | null>(null);
   const [requestingDoctorId, setRequestingDoctorId] = useState<string | null>(null);
   const [requestConfirmationDoctor, setRequestConfirmationDoctor] = useState<Professional | null>(null);
+  const [paymentAppointment, setPaymentAppointment] = useState<BackendAppointment | null>(null);
+  const [paymentInitializing, setPaymentInitializing] = useState(false);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
   const [ratingAppointment, setRatingAppointment] = useState<BackendAppointment | null>(null);
   const [ratingError, setRatingError] = useState<string | null>(null);
   const [submittingRating, setSubmittingRating] = useState(false);
   const [requestMessage, setRequestMessage] = useState<string | null>(null);
   const [showAllDoctors, setShowAllDoctors] = useState(false);
   const [selectedSpecialty, setSelectedSpecialty] = useState("All specialties");
+  const [appointmentTab, setAppointmentTab] = useState<PatientAppointmentTab>("scheduled");
+  const [showAllAppointments, setShowAllAppointments] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  const [requestedStartsAt, setRequestedStartsAt] = useState("");
+  const [requestDialogError, setRequestDialogError] = useState<string | null>(null);
+
+  // Re-evaluate join buttons as session rooms open and close.
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -1652,7 +2498,7 @@ function ClientDashboard({
       try {
         const records = await appointmentApi.list(accessToken);
         if (!active) return;
-        setAppointments(records.map(backendAppointmentToAppointment));
+        setAppointmentRecords(records);
         setRatingAppointment(records.find((appointment) => appointment.status === "completed" && !appointment.review) ?? null);
         setAppointmentLoadStatus("ready");
       } catch (error) {
@@ -1669,27 +2515,63 @@ function ClientDashboard({
     };
   }, [accessToken]);
 
+  function openRequestDialog(professional: Professional) {
+    // Default to the next full hour, one day from now.
+    const suggested = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    suggested.setMinutes(0, 0, 0);
+    setRequestMessage(null);
+    setRequestDialogError(null);
+    setRequestedStartsAt(toLocalInputValue(suggested));
+    setRequestConfirmationDoctor(professional);
+  }
+
   async function handleRequestDoctor(professional: Professional) {
+    const startsAt = requestedStartsAt ? new Date(requestedStartsAt) : null;
+    if (!startsAt || Number.isNaN(startsAt.getTime())) {
+      setRequestDialogError("Please choose a date and time for your session.");
+      return null;
+    }
+    if (startsAt.getTime() < Date.now() + MIN_BOOKING_NOTICE_MS) {
+      setRequestDialogError("Sessions must be booked at least 12 hours in advance. Please choose a later time.");
+      return null;
+    }
+
     setRequestingDoctorId(professional.id);
     setRequestMessage(null);
+    setRequestDialogError(null);
     setAppointmentLoadError(null);
 
     try {
-      await appointmentApi.create(accessToken, {
+      const appointment = await appointmentApi.create(accessToken, {
         professional_profile_id: professional.id,
+        starts_at: startsAt.toISOString(),
         session_mode: professional.sessionMode === "Physical" ? "physical" : "virtual",
         client_reason: `Service request for ${professional.name}`,
       });
       const records = await appointmentApi.list(accessToken);
-      setAppointments(records.map(backendAppointmentToAppointment));
+      setAppointmentRecords(records);
       setAppointmentLoadStatus("ready");
-      setRequestMessage(`Request sent to ${professional.name}.`);
-      return true;
+      setRequestMessage(`Request created for ${professional.name}. Complete payment so the doctor can accept it.`);
+      return appointment;
     } catch (error) {
-      setRequestMessage(formatApiError(error));
-      return false;
+      setRequestDialogError(formatApiError(error));
+      return null;
     } finally {
       setRequestingDoctorId(null);
+    }
+  }
+
+  async function handlePaystackPayment(appointment: BackendAppointment) {
+    setPaymentInitializing(true);
+    setPaymentError(null);
+
+    try {
+      const payment = await paymentApi.initializePaystack(accessToken, appointment.id);
+      if (!payment.authorization_url) throw new Error("Paystack did not return a checkout link.");
+      window.location.assign(payment.authorization_url);
+    } catch (error) {
+      setPaymentError(error instanceof Error && error.message.includes("checkout link") ? error.message : formatApiError(error));
+      setPaymentInitializing(false);
     }
   }
 
@@ -1705,7 +2587,7 @@ function ClientDashboard({
       });
       setRatingAppointment(null);
       const records = await appointmentApi.list(accessToken);
-      setAppointments(records.map(backendAppointmentToAppointment));
+      setAppointmentRecords(records);
     } catch (error) {
       setRatingError(formatApiError(error));
     } finally {
@@ -1713,152 +2595,306 @@ function ClientDashboard({
     }
   }
 
-  const activeAppointments = appointments.filter((appointment) =>
-    ["Requested", "Accepted", "Confirmed", "In progress"].includes(appointment.status),
-  );
-  const pendingAppointmentCount = appointments.filter((appointment) => appointment.status === "Requested").length;
-  const completedAppointmentCount = appointments.filter((appointment) => appointment.status === "Completed").length;
-  const nextAppointment = activeAppointments.find((appointment) => appointment.status !== "Requested") ?? activeAppointments[0] ?? null;
-  const profileValues = [
-    user.full_name,
-    user.email,
-    user.phone_number,
-    user.date_of_birth,
-    user.client_profile?.location,
-    user.client_profile?.emergency_contact_name,
-    user.client_profile?.emergency_contact_phone,
+  const byStartAsc = (a: BackendAppointment, b: BackendAppointment) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime();
+  const isUpcoming = (item: BackendAppointment) => new Date(item.ends_at || item.starts_at).getTime() >= now;
+  // Upcoming sessions first (soonest at the top), then older ones (most recent first).
+  const byUpcomingFirst = (a: BackendAppointment, b: BackendAppointment) => {
+    const aUpcoming = isUpcoming(a);
+    if (aUpcoming !== isUpcoming(b)) return aUpcoming ? -1 : 1;
+    return aUpcoming ? byStartAsc(a, b) : byStartAsc(b, a);
+  };
+  // A confirmed session whose room has closed is over, so it belongs in history.
+  const isScheduled = (item: BackendAppointment) =>
+    item.status === "in_progress" || (item.status === "confirmed" && sessionJoinState(item, now) !== "closed");
+  const scheduledRecords = appointmentRecords.filter(isScheduled).sort(byUpcomingFirst);
+  const pendingRecords = appointmentRecords.filter((item) => item.status === "pending_payment").sort(byUpcomingFirst);
+  const historyRecords = appointmentRecords
+    .filter((item) => item.status !== "pending_payment" && !isScheduled(item))
+    .sort((a, b) => byStartAsc(b, a));
+  const unpaidRecords = pendingRecords.filter(needsPayment);
+  const awaitingDoctorCount = pendingRecords.length - unpaidRecords.length;
+  const completedAppointmentCount = appointmentRecords.filter((item) => item.status === "completed").length;
+  const nextAppointment = scheduledRecords.find((item) => item.status === "in_progress" || isUpcoming(item))
+    ?? pendingRecords.find(isUpcoming) ?? null;
+  const nextAppointmentParts = appointmentDateParts(nextAppointment?.starts_at);
+  const nextAppointmentStatus = nextAppointment ? patientStatus(nextAppointment, now) : null;
+  const nextAppointmentJoinState = nextAppointment ? sessionJoinState(nextAppointment, now) : "unavailable";
+
+  const tabRecords = appointmentTab === "scheduled" ? scheduledRecords : appointmentTab === "pending" ? pendingRecords : historyRecords;
+  const visibleAppointmentRecords = showAllAppointments ? tabRecords : tabRecords.slice(0, 5);
+
+  const profileChecks = [
+    { label: "Full name", done: Boolean(user.full_name) },
+    { label: "Email", done: Boolean(user.email) },
+    { label: "Phone number", done: Boolean(user.phone_number) },
+    { label: "Date of birth", done: Boolean(user.date_of_birth) },
+    { label: "Location", done: Boolean(user.client_profile?.location) },
+    { label: "Emergency contact name", done: Boolean(user.client_profile?.emergency_contact_name) },
+    { label: "Emergency contact phone", done: Boolean(user.client_profile?.emergency_contact_phone) },
   ];
-  const profileCompletion = Math.round((profileValues.filter(Boolean).length / profileValues.length) * 100);
-  const totalSessionCount = dashboardSummary?.total_sessions ?? appointments.length;
-  const careCompletionRate = totalSessionCount > 0
-    ? Math.round(((dashboardSummary?.completed_sessions ?? completedAppointmentCount) / totalSessionCount) * 100)
-    : 0;
-  const careTeamSize = dashboardSummary?.care_team_size
-    ?? new Set(appointments.map((appointment) => appointment.professional)).size;
+  const missingProfileItems = profileChecks.filter((item) => !item.done);
+  const profileCompletion = Math.round(((profileChecks.length - missingProfileItems.length) / profileChecks.length) * 100);
   const unreadCareUpdates = (dashboardSummary?.unread_notifications ?? 0) + (dashboardSummary?.unread_messages ?? 0);
   const filteredDoctors = selectedSpecialty === "All specialties"
     ? availableDoctors
     : availableDoctors.filter((doctor) => doctor.specialty.toLowerCase().includes(selectedSpecialty.toLowerCase()));
   const visibleDoctors = showAllDoctors ? filteredDoctors : filteredDoctors.slice(0, 3);
+  const todayLabel = new Intl.DateTimeFormat("en", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
+
+  const scrollToSection = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const openAppointmentTab = (tab: PatientAppointmentTab) => {
+    setAppointmentTab(tab);
+    setShowAllAppointments(false);
+    scrollToSection("appointments");
+  };
+  const openPayment = (appointment: BackendAppointment) => {
+    setPaymentError(null);
+    setPaymentAppointment(appointment);
+  };
 
   return (
     <Container maxWidth="xl" sx={{ py: { xs: 3, md: 4 }, px: { xs: 2, sm: 3, xl: 4 } }}>
-      <Stack spacing={3}>
-        <DashboardGreetingCard
-          user={user}
-          eyebrow="Patient overview"
-          subtitle="Here is what is happening with your care today."
-          icon={<AccountCircle fontSize="large" />}
-          highlights={[
-            { value: activeAppointments.length.toString(), label: "Active appointments" },
-            { value: `${profileCompletion}%`, label: "Profile complete" },
-          ]}
-        />
-        {requestMessage ? <Alert severity={requestMessage.startsWith("Request sent") ? "success" : "error"}>{requestMessage}</Alert> : null}
+      <Stack spacing={{ xs: 3, md: 3.5 }}>
+        {/* Welcome */}
+        <Stack direction={{ xs: "column", md: "row" }} spacing={2} sx={{ justifyContent: "space-between", alignItems: { md: "flex-end" } }}>
+          <Box sx={{ minWidth: 0 }}>
+            <Typography variant="body2" sx={{ color: "secondary.dark", fontWeight: 700 }}>{todayLabel}</Typography>
+            <Typography
+              component="h1"
+              sx={{ fontFamily: patientHeadingFont, fontWeight: 800, fontSize: { xs: "1.7rem", md: "2.1rem" }, letterSpacing: "-0.02em", lineHeight: 1.2, mt: 0.25, overflowWrap: "anywhere" }}
+            >
+              {getTimeBasedGreetingText(user)},{" "}
+              <Box component="span" sx={{ color: "primary.main" }}>{user.first_name || user.full_name}</Box>
+            </Typography>
+            <Typography color="text.secondary" sx={{ mt: 0.5 }}>
+              {unreadCareUpdates > 0
+                ? `You have ${unreadCareUpdates} unread care update${unreadCareUpdates === 1 ? "" : "s"}.`
+                : "Here is an overview of your care."}
+            </Typography>
+          </Box>
+          <Stack direction="row" spacing={1.25} sx={{ flexShrink: 0, "& .MuiButton-root": { flex: { xs: 1, md: "none" }, whiteSpace: "nowrap" } }}>
+            <Button variant="outlined" startIcon={<AutoAwesome />} onClick={onOpenVirtualCare} sx={{ borderRadius: 999, px: 2.25, bgcolor: "white" }}>
+              <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>Wellness check-in</Box>
+              <Box component="span" sx={{ display: { xs: "inline", sm: "none" } }}>Check-in</Box>
+            </Button>
+            <Button variant="contained" startIcon={<CalendarMonth />} onClick={() => scrollToSection("care-professionals")} sx={{ borderRadius: 999, px: 2.5, boxShadow: "0 8px 20px rgba(17,94,89,0.22)" }}>
+              Book a session
+            </Button>
+          </Stack>
+        </Stack>
 
+        {requestMessage ? (
+          <Alert severity={requestMessage.startsWith("Request ") ? "success" : "error"} onClose={() => setRequestMessage(null)}>{requestMessage}</Alert>
+        ) : null}
+
+        {unpaidRecords.length > 0 ? (
+          <Paper sx={{ ...patientCardSx, p: { xs: 2, sm: 2.25 }, bgcolor: "#FFF8EE", borderColor: "rgba(240,149,55,0.35)", boxShadow: "none" }}>
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ alignItems: { sm: "center" } }}>
+              <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", flex: 1, minWidth: 0 }}>
+                <Avatar sx={{ bgcolor: "rgba(240,149,55,0.18)", color: "secondary.dark" }}><Paid /></Avatar>
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography sx={{ fontWeight: 800 }}>
+                    {unpaidRecords.length === 1 ? "1 session request is waiting for payment" : `${unpaidRecords.length} session requests are waiting for payment`}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">Doctors can accept your request once it is paid.</Typography>
+                </Box>
+              </Stack>
+              <Stack direction="row" spacing={1}>
+                {unpaidRecords.length > 1 ? (
+                  <Button onClick={() => openAppointmentTab("pending")} sx={{ borderRadius: 999 }}>View all</Button>
+                ) : null}
+                <Button variant="contained" color="secondary" startIcon={<Paid />} onClick={() => openPayment(unpaidRecords[0])} sx={{ borderRadius: 999, color: "white", px: 2.25 }}>
+                  Pay {formatFee(unpaidRecords[0].fee_cents, unpaidRecords[0].currency)}
+                </Button>
+              </Stack>
+            </Stack>
+          </Paper>
+        ) : null}
+
+        {/* Stats */}
         <Grid container spacing={2}>
-          <Grid size={{ xs: 12, sm: 6, xl: 3 }}>
-            <DashboardOverviewMetric tone="teal" icon={<CalendarMonth />} label="Upcoming care" value={activeAppointments.length.toString()} helper="Scheduled and requested sessions" />
+          <Grid size={{ xs: 6, lg: 3 }}>
+            <PatientStatTile tone="teal" icon={<CalendarMonth />} value={scheduledRecords.length.toString()} label="Scheduled" helper="Confirmed sessions" onClick={() => openAppointmentTab("scheduled")} />
           </Grid>
-          <Grid size={{ xs: 12, sm: 6, xl: 3 }}>
-            <DashboardOverviewMetric tone="amber" icon={<Schedule />} label="Awaiting confirmation" value={pendingAppointmentCount.toString()} helper="Pending provider responses" />
+          <Grid size={{ xs: 6, lg: 3 }}>
+            <PatientStatTile tone="amber" icon={<Paid />} value={unpaidRecords.length.toString()} label="Payment due" helper="Requests to pay for" onClick={() => openAppointmentTab("pending")} />
           </Grid>
-          <Grid size={{ xs: 12, sm: 6, xl: 3 }}>
-            <DashboardOverviewMetric tone="blue" icon={<CheckCircle />} label="Completed sessions" value={completedAppointmentCount.toString()} helper="Your completed care visits" />
+          <Grid size={{ xs: 6, lg: 3 }}>
+            <PatientStatTile tone="blue" icon={<Schedule />} value={awaitingDoctorCount.toString()} label="Awaiting doctor" helper="Paid, pending acceptance" onClick={() => openAppointmentTab("pending")} />
           </Grid>
-          <Grid size={{ xs: 12, sm: 6, xl: 3 }}>
-            <DashboardOverviewMetric tone="violet" icon={<Psychology />} label="Available specialists" value={availableDoctors.length.toString()} helper="Professionals accepting clients" />
+          <Grid size={{ xs: 6, lg: 3 }}>
+            <PatientStatTile tone="violet" icon={<CheckCircle />} value={completedAppointmentCount.toString()} label="Completed" helper="Sessions attended" onClick={() => openAppointmentTab("history")} />
           </Grid>
         </Grid>
 
-        <DashboardInsightsCard
-          title="Your care pulse"
-          helper="A quick view of your readiness, engagement, and unread care activity."
-          items={[
-            { label: "Profile readiness", value: `${profileCompletion}%`, helper: "Complete details help providers prepare.", progress: profileCompletion, tone: "teal" },
-            { label: "Care follow-through", value: `${careCompletionRate}%`, helper: `${dashboardSummary?.completed_sessions ?? completedAppointmentCount} of ${totalSessionCount} sessions completed.`, progress: careCompletionRate, tone: "blue" },
-            { label: "Care team", value: careTeamSize.toString(), helper: "Professionals connected through your appointments.", progress: Math.min(careTeamSize * 25, 100), tone: "violet" },
-            { label: "Unread updates", value: unreadCareUpdates.toString(), helper: unreadCareUpdates === 0 ? "You are all caught up." : "Messages and notifications need attention.", progress: unreadCareUpdates === 0 ? 100 : Math.max(15, 100 - unreadCareUpdates * 12), tone: "amber" },
-          ]}
-        />
-
+        {/* Next session + profile */}
         <Grid container spacing={2.5}>
           <Grid size={{ xs: 12, lg: 8 }}>
-            <Paper sx={{ p: { xs: 2.25, md: 3 }, height: "100%" }}>
-              <Stack spacing={2.5}>
-                <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", gap: 2 }}>
-                  <Box>
-                    <Typography variant="h5">Next appointment</Typography>
-                    <Typography variant="body2" color="text.secondary">Your nearest active care session</Typography>
-                  </Box>
-                  <Avatar sx={{ bgcolor: "rgba(240,149,55,0.14)", color: "secondary.dark" }}><CalendarMonth /></Avatar>
+            <Paper
+              sx={{
+                ...patientCardSx,
+                height: "100%",
+                p: { xs: 2.5, md: 3.25 },
+                color: "white",
+                position: "relative",
+                overflow: "hidden",
+                border: 0,
+                background: "radial-gradient(circle at 92% 0%, rgba(240,149,55,0.25), transparent 36%), linear-gradient(135deg, #0B4642 0%, #115E59 60%, #1B7D74 100%)",
+                boxShadow: "0 18px 44px rgba(17,94,89,0.22)",
+              }}
+            >
+              <Box aria-hidden sx={{ position: "absolute", width: 320, height: 320, borderRadius: "50%", border: "1px solid rgba(255,255,255,0.08)", right: -110, bottom: -170 }} />
+              <Stack spacing={2.5} sx={{ position: "relative", height: "100%" }}>
+                <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center" }}>
+                  <Typography sx={{ fontSize: 12, fontWeight: 800, letterSpacing: 1.6, textTransform: "uppercase", color: "#FFC27A" }}>
+                    Next session
+                  </Typography>
+                  {nextAppointmentStatus ? (
+                    <Box component="span" sx={{ px: 1.25, py: 0.4, borderRadius: 999, fontSize: 12.5, fontWeight: 750, bgcolor: "rgba(255,255,255,0.14)", border: "1px solid rgba(255,255,255,0.2)" }}>
+                      {nextAppointmentStatus.label}
+                    </Box>
+                  ) : null}
                 </Stack>
 
                 {appointmentLoadStatus === "loading" ? (
-                  <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", py: 2 }}>
-                    <CircularProgress size={22} />
-                    <Typography color="text.secondary">Checking your care schedule...</Typography>
+                  <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", py: 3 }}>
+                    <CircularProgress size={22} sx={{ color: "white" }} />
+                    <Typography sx={{ color: "rgba(255,255,255,0.8)" }}>Checking your care schedule...</Typography>
                   </Stack>
                 ) : nextAppointment ? (
-                  <Paper variant="outlined" sx={{ p: { xs: 2, sm: 2.5 }, bgcolor: "rgba(17,94,89,0.025)", boxShadow: "none" }}>
-                    <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ alignItems: { sm: "center" }, justifyContent: "space-between" }}>
-                      <Stack direction="row" spacing={1.75} sx={{ alignItems: "center", minWidth: 0 }}>
-                        <Avatar sx={{ width: 50, height: 50, bgcolor: "primary.main" }}>{initialsForName(nextAppointment.professional)}</Avatar>
-                        <Box sx={{ minWidth: 0 }}>
-                          <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
-                            <Typography sx={{ fontWeight: 800 }}>{nextAppointment.professional}</Typography>
-                            <Chip label={nextAppointment.status} color={statusColor(nextAppointment.status)} size="small" />
+                  <>
+                    <Stack direction={{ xs: "column", sm: "row" }} spacing={{ xs: 2, sm: 3 }} sx={{ alignItems: { sm: "center" } }}>
+                      <Box sx={{ width: 92, flexShrink: 0, textAlign: "center", py: 1.25, borderRadius: 2.5, bgcolor: "white", color: "text.primary", boxShadow: "0 10px 24px rgba(0,0,0,0.15)" }}>
+                        <Typography sx={{ fontSize: 12, fontWeight: 800, letterSpacing: 1.2, textTransform: "uppercase", color: "secondary.dark" }}>
+                          {nextAppointmentParts?.month ?? "TBA"}
+                        </Typography>
+                        <Typography sx={{ fontFamily: patientHeadingFont, fontSize: 36, fontWeight: 800, lineHeight: 1.05 }}>
+                          {nextAppointmentParts?.day ?? "–"}
+                        </Typography>
+                        <Typography variant="caption" sx={{ color: "text.secondary", fontWeight: 650 }}>
+                          {nextAppointmentParts?.weekday.slice(0, 3) ?? ""}
+                        </Typography>
+                      </Box>
+                      <Box sx={{ minWidth: 0 }}>
+                        <Typography sx={{ fontFamily: patientHeadingFont, fontWeight: 800, fontSize: { xs: "1.45rem", md: "1.75rem" }, lineHeight: 1.2 }}>
+                          {nextAppointment.professional.name}
+                        </Typography>
+                        <Typography sx={{ color: "rgba(255,255,255,0.75)", mt: 0.25 }}>{appointmentSpecialty(nextAppointment)}</Typography>
+                        <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: "wrap", mt: 1.5, color: "rgba(255,255,255,0.88)" }}>
+                          <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
+                            <Schedule sx={{ fontSize: 18, color: "#FFC27A" }} />
+                            <Typography variant="body2" sx={{ fontWeight: 650 }}>
+                              {nextAppointmentParts ? `${nextAppointmentParts.full} · ${nextAppointmentParts.time}` : "Time to be agreed"}
+                            </Typography>
                           </Stack>
-                          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                            {nextAppointment.time} · {nextAppointment.mode} session
-                          </Typography>
-                          <Typography variant="body2" color="text.secondary">{nextAppointment.reason}</Typography>
-                        </Box>
-                      </Stack>
-                      {nextAppointment.meetingUrl ? (
-                        <Button variant="contained" startIcon={<Videocam />} href={nextAppointment.meetingUrl} target="_blank" rel="noreferrer">
+                          <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
+                            {nextAppointment.session_mode === "physical" ? <LocationOn sx={{ fontSize: 18, color: "#FFC27A" }} /> : <Videocam sx={{ fontSize: 18, color: "#FFC27A" }} />}
+                            <Typography variant="body2" sx={{ fontWeight: 650 }}>
+                              {nextAppointment.session_mode === "physical" ? nextAppointment.location || "In-person session" : "Virtual session"}
+                            </Typography>
+                          </Stack>
+                        </Stack>
+                      </Box>
+                    </Stack>
+
+                    <Stack direction={{ xs: "column", sm: "row" }} spacing={1.25} sx={{ mt: "auto !important", pt: 1 }}>
+                      {needsPayment(nextAppointment) ? (
+                        <Button variant="contained" color="secondary" startIcon={<Paid />} onClick={() => openPayment(nextAppointment)} sx={{ borderRadius: 999, px: 2.5, color: "white" }}>
+                          Pay to confirm
+                        </Button>
+                      ) : nextAppointmentJoinState === "open" ? (
+                        <Button variant="contained" startIcon={<Videocam />} component={NextLink} href={sessionRoomHref(nextAppointment.id)} sx={{ borderRadius: 999, px: 2.5, bgcolor: "white", color: "primary.main", "&:hover": { bgcolor: "#F1F5F4" } }}>
                           Join session
                         </Button>
                       ) : (
-                        <Chip icon={<Shield />} label="Secure appointment" variant="outlined" color="primary" />
+                        <Stack direction="row" spacing={1} sx={{ alignItems: "center", color: "rgba(255,255,255,0.75)" }}>
+                          <Shield sx={{ fontSize: 18 }} />
+                          <Typography variant="body2">
+                            {nextAppointment.status === "pending_payment"
+                              ? "Waiting for the doctor to accept."
+                              : nextAppointment.session_mode === "physical"
+                                ? "Please arrive a few minutes early."
+                                : "You can join here 10 minutes before the session starts."}
+                          </Typography>
+                        </Stack>
                       )}
+                      <Button endIcon={<ArrowForward />} onClick={() => openAppointmentTab(nextAppointment.status === "pending_payment" ? "pending" : "scheduled")} sx={{ borderRadius: 999, color: "white", "&:hover": { bgcolor: "rgba(255,255,255,0.1)" } }}>
+                        All appointments
+                      </Button>
                     </Stack>
-                  </Paper>
+                  </>
                 ) : (
-                  <Paper variant="outlined" sx={{ p: 3, textAlign: "center", borderStyle: "dashed", boxShadow: "none" }}>
-                    <Avatar sx={{ mx: "auto", mb: 1.5, bgcolor: "rgba(17,94,89,0.1)", color: "primary.main" }}><CalendarMonth /></Avatar>
-                    <Typography sx={{ fontWeight: 800 }}>No upcoming appointment</Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 2 }}>Choose a professional when you are ready to begin.</Typography>
-                    <Button variant="contained" startIcon={<PersonSearch />} onClick={() => document.getElementById("care-professionals")?.scrollIntoView({ behavior: "smooth" })}>
+                  <Stack spacing={1.5} sx={{ alignItems: "flex-start", py: 1 }}>
+                    <Typography sx={{ fontFamily: patientHeadingFont, fontWeight: 800, fontSize: "1.5rem" }}>No upcoming sessions</Typography>
+                    <Typography sx={{ color: "rgba(255,255,255,0.75)", maxWidth: 460 }}>
+                      When you are ready, choose a verified professional and request a session that suits you.
+                    </Typography>
+                    <Button variant="contained" startIcon={<PersonSearch />} onClick={() => scrollToSection("care-professionals")} sx={{ borderRadius: 999, px: 2.5, mt: 1, bgcolor: "white", color: "primary.main", "&:hover": { bgcolor: "#F1F5F4" } }}>
                       Find a professional
                     </Button>
-                  </Paper>
+                  </Stack>
                 )}
               </Stack>
             </Paper>
           </Grid>
 
           <Grid size={{ xs: 12, lg: 4 }}>
-            <Paper sx={{ p: { xs: 2.25, md: 3 }, height: "100%" }}>
-              <Stack spacing={2}>
-                <Box>
-                  <Typography variant="h5">Quick actions</Typography>
-                  <Typography variant="body2" color="text.secondary">Manage the next step in your care</Typography>
+            <Paper sx={{ ...patientCardSx, p: { xs: 2.5, md: 3 }, height: "100%" }}>
+              <Stack spacing={2.25} sx={{ height: "100%" }}>
+                <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
+                  <Box sx={{ position: "relative", display: "inline-flex", flexShrink: 0 }}>
+                    <CircularProgress variant="determinate" value={100} size={68} thickness={4.5} sx={{ color: "rgba(17,94,89,0.1)" }} />
+                    <CircularProgress variant="determinate" value={profileCompletion} size={68} thickness={4.5} sx={{ position: "absolute", left: 0, color: profileCompletion === 100 ? "primary.main" : "secondary.main", "& circle": { strokeLinecap: "round" } }} />
+                    <Box sx={{ position: "absolute", inset: 0, display: "grid", placeItems: "center" }}>
+                      <Typography sx={{ fontFamily: patientHeadingFont, fontWeight: 800, fontSize: 16 }}>{profileCompletion}%</Typography>
+                    </Box>
+                  </Box>
+                  <Box>
+                    <Typography sx={{ fontFamily: patientHeadingFont, fontWeight: 800, fontSize: "1.15rem" }}>
+                      {profileCompletion === 100 ? "Profile complete" : "Complete your profile"}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      {profileCompletion === 100 ? "Your providers have what they need." : "Helps your provider prepare for care."}
+                    </Typography>
+                  </Box>
+                </Stack>
+
+                {missingProfileItems.length > 0 ? (
+                  <Stack spacing={1}>
+                    {missingProfileItems.slice(0, 3).map((item) => (
+                      <Stack key={item.label} direction="row" spacing={1.25} sx={{ alignItems: "center" }}>
+                        <Box sx={{ width: 18, height: 18, borderRadius: "50%", border: "2px solid rgba(240,149,55,0.6)", flexShrink: 0 }} />
+                        <Typography variant="body2" sx={{ fontWeight: 600 }}>Add {item.label.toLowerCase()}</Typography>
+                      </Stack>
+                    ))}
+                    {missingProfileItems.length > 3 ? (
+                      <Typography variant="caption" color="text.secondary" sx={{ pl: 3.75 }}>
+                        +{missingProfileItems.length - 3} more
+                      </Typography>
+                    ) : null}
+                  </Stack>
+                ) : (
+                  <Stack direction="row" spacing={1.25} sx={{ alignItems: "center" }}>
+                    <CheckCircle sx={{ color: "primary.main", fontSize: 20 }} />
+                    <Typography variant="body2" sx={{ fontWeight: 600 }}>All details added</Typography>
+                  </Stack>
+                )}
+
+                <Box sx={{ mt: "auto !important", pt: 1 }}>
+                  <Button
+                    fullWidth
+                    variant={profileCompletion === 100 ? "outlined" : "contained"}
+                    startIcon={<AccountCircle />}
+                    onClick={onOpenProfile}
+                    sx={{ borderRadius: 999 }}
+                  >
+                    {profileCompletion === 100 ? "View profile" : "Update profile"}
+                  </Button>
                 </Box>
-                <Button fullWidth variant="contained" startIcon={<CalendarMonth />} onClick={() => document.getElementById("care-professionals")?.scrollIntoView({ behavior: "smooth" })} sx={{ justifyContent: "flex-start", px: 2 }}>
-                  Book an appointment
-                </Button>
-                <Button fullWidth variant="outlined" startIcon={<AutoAwesome />} onClick={onOpenVirtualCare} sx={{ justifyContent: "flex-start", px: 2 }}>
-                  Start wellness check-in
-                </Button>
-                <Button fullWidth variant="outlined" startIcon={<AccountCircle />} onClick={onOpenProfile} sx={{ justifyContent: "flex-start", px: 2 }}>
-                  Review health profile
-                </Button>
-                <Divider />
-                <Stack direction="row" spacing={1.25} sx={{ alignItems: "flex-start" }}>
-                  <Shield sx={{ color: "primary.main", fontSize: 20, mt: 0.2 }} />
-                  <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.6 }}>
-                    Your account and care activity are protected in your secure care workspace.
+                <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
+                  <Shield sx={{ color: "primary.main", fontSize: 17, mt: 0.2 }} />
+                  <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.55 }}>
+                    Clinical notes stay private. Only summaries your provider shares appear here.
                   </Typography>
                 </Stack>
               </Stack>
@@ -1866,140 +2902,153 @@ function ClientDashboard({
           </Grid>
         </Grid>
 
-        <Box id="care-professionals" sx={{ scrollMarginTop: 92 }}>
-          <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ alignItems: { sm: "flex-end" }, justifyContent: "space-between", mb: 2 }}>
-            <Box>
-              <Typography variant="overline" sx={{ color: "primary.main", fontWeight: 850, letterSpacing: 1.2 }}>Care team</Typography>
-              <Typography variant="h4">Find the right professional</Typography>
-              <Typography color="text.secondary" sx={{ mt: 0.5 }}>Review verified providers currently accepting appointments.</Typography>
-            </Box>
-            {filteredDoctors.length > 3 ? (
-              <Button variant="outlined" endIcon={<ArrowForward />} onClick={() => setShowAllDoctors((current) => !current)}>
-                {showAllDoctors ? "Show fewer" : `View all ${filteredDoctors.length}`}
+        {/* Appointments */}
+        <Paper id="appointments" sx={{ ...patientCardSx, p: { xs: 2, md: 3 }, scrollMarginTop: 92 }}>
+          <Stack spacing={2}>
+            <PatientSectionHeader title="My appointments" helper="Track, pay for, and join your care sessions." />
+            {appointmentLoadStatus === "error" ? <Alert severity="error">{appointmentLoadError}</Alert> : null}
+            <Tabs
+              value={appointmentTab}
+              onChange={(_, value: PatientAppointmentTab) => {
+                setAppointmentTab(value);
+                setShowAllAppointments(false);
+              }}
+              variant="scrollable"
+              allowScrollButtonsMobile
+              sx={{
+                minHeight: 42,
+                borderBottom: "1px solid rgba(20,33,61,0.08)",
+                "& .MuiTab-root": { minHeight: 42, textTransform: "none", fontWeight: 700, fontSize: 14.5, px: 1.5, mr: 1 },
+                "& .MuiTabs-indicator": { height: 3, borderRadius: "3px 3px 0 0" },
+              }}
+            >
+              {([
+                { value: "scheduled", label: "Scheduled", count: scheduledRecords.length },
+                { value: "pending", label: "Pending", count: pendingRecords.length },
+                { value: "history", label: "History", count: historyRecords.length },
+              ] as const).map((tab) => (
+                <Tab
+                  key={tab.value}
+                  value={tab.value}
+                  label={
+                    <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                      <span>{tab.label}</span>
+                      <Box component="span" sx={{ minWidth: 22, px: 0.75, py: 0.1, borderRadius: 999, fontSize: 12, fontWeight: 800, bgcolor: appointmentTab === tab.value ? "primary.main" : "rgba(20,33,61,0.07)", color: appointmentTab === tab.value ? "white" : "text.secondary" }}>
+                        {tab.count}
+                      </Box>
+                    </Stack>
+                  }
+                />
+              ))}
+            </Tabs>
+
+            {appointmentLoadStatus === "loading" ? (
+              <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", py: 3, px: 1 }}>
+                <CircularProgress size={22} />
+                <Typography color="text.secondary">Loading your appointments...</Typography>
+              </Stack>
+            ) : tabRecords.length === 0 ? (
+              <Stack spacing={1} sx={{ alignItems: "center", textAlign: "center", py: 4 }}>
+                <Avatar sx={{ bgcolor: "rgba(17,94,89,0.08)", color: "primary.main" }}><CalendarMonth /></Avatar>
+                <Typography sx={{ fontWeight: 750 }}>
+                  {appointmentTab === "scheduled" ? "No scheduled sessions" : appointmentTab === "pending" ? "No pending requests" : "No past sessions yet"}
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {appointmentTab === "history" ? "Completed and cancelled sessions will appear here." : "Book a session with a verified professional to get started."}
+                </Typography>
+              </Stack>
+            ) : (
+              <Stack divider={<Divider flexItem sx={{ borderColor: "rgba(20,33,61,0.06)" }} />} sx={{ mx: { xs: -1, sm: -1 } }}>
+                {visibleAppointmentRecords.map((appointment) => (
+                  <PatientAppointmentRow key={appointment.id} appointment={appointment} now={now} onPay={openPayment} />
+                ))}
+              </Stack>
+            )}
+
+            {tabRecords.length > 5 ? (
+              <Button onClick={() => setShowAllAppointments((current) => !current)} endIcon={<ArrowForward sx={{ transform: showAllAppointments ? "rotate(-90deg)" : "rotate(90deg)" }} />} sx={{ alignSelf: "center", borderRadius: 999 }}>
+                {showAllAppointments ? "Show fewer" : `Show all ${tabRecords.length}`}
               </Button>
             ) : null}
           </Stack>
+        </Paper>
 
-          <Paper sx={{ p: 2, mb: 2.5, boxShadow: "none" }}>
-            <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
-              <Chip
-                icon={<Search />}
-                label="All specialties"
-                color={selectedSpecialty === "All specialties" ? "primary" : "default"}
-                variant={selectedSpecialty === "All specialties" ? "filled" : "outlined"}
-                onClick={() => {
-                  setSelectedSpecialty("All specialties");
-                  setShowAllDoctors(false);
-                }}
-              />
-              {specialties.map((specialty) => (
-                <Chip
-                  key={specialty}
-                  label={specialty}
-                  color={selectedSpecialty === specialty ? "primary" : "default"}
-                  variant={selectedSpecialty === specialty ? "filled" : "outlined"}
-                  onClick={() => {
-                    setSelectedSpecialty(specialty);
-                    setShowAllDoctors(false);
-                  }}
-                />
-              ))}
-            </Stack>
-          </Paper>
-
-          <Grid container spacing={2.5}>
-          {doctorLoadStatus === "loading" ? (
-            <Grid size={{ xs: 12 }}>
-              <Paper sx={{ p: 3 }}>
-                <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
-                  <CircularProgress size={24} />
-                  <Typography color="text.secondary">Loading available doctors...</Typography>
-                </Stack>
-              </Paper>
-            </Grid>
-          ) : null}
-
-          {doctorLoadStatus === "error" ? (
-            <Grid size={{ xs: 12 }}>
-              <Paper sx={{ p: 3 }}>
-                <Typography color="error">{doctorLoadError}</Typography>
-              </Paper>
-            </Grid>
-          ) : null}
-
-          {doctorLoadStatus === "ready" && availableDoctors.length === 0 ? (
-            <Grid size={{ xs: 12 }}>
-              <Paper sx={{ p: 3 }}>
-                <Typography color="text.secondary">No doctors are available right now.</Typography>
-              </Paper>
-            </Grid>
-          ) : null}
-
-          {doctorLoadStatus === "ready" && availableDoctors.length > 0 && filteredDoctors.length === 0 ? (
-            <Grid size={{ xs: 12 }}>
-              <Paper variant="outlined" sx={{ p: 3, textAlign: "center", boxShadow: "none" }}>
-                <Typography sx={{ fontWeight: 750 }}>No available professionals match {selectedSpecialty}.</Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>Try another specialty or view all professionals.</Typography>
-              </Paper>
-            </Grid>
-          ) : null}
-
-          {visibleDoctors.map((professional) => (
-            <Grid size={{ xs: 12, md: 4 }} key={professional.id}>
-              <ProfessionalCard
-                professional={professional}
-                onRequest={(selectedProfessional) => {
-                  setRequestMessage(null);
-                  setRequestConfirmationDoctor(selectedProfessional);
-                }}
-                requesting={requestingDoctorId === professional.id}
-              />
-            </Grid>
-          ))}
-          </Grid>
-        </Box>
-
-        <Grid id="appointments" container spacing={2.5} sx={{ scrollMarginTop: 92 }}>
-          <Grid size={{ xs: 12, lg: 8 }}>
-            {appointmentLoadStatus === "error" ? <Alert severity="error" sx={{ mb: 2 }}>{appointmentLoadError}</Alert> : null}
-            <AppointmentList
-              title="Appointments and requests"
-              helper={appointmentLoadStatus === "loading" ? "Loading your care history..." : "Track requested, confirmed, and completed sessions."}
-              items={appointments}
-              emptyText="You do not have any appointments yet."
+        {/* Find professionals */}
+        <Box id="care-professionals" sx={{ scrollMarginTop: 92 }}>
+          <Stack spacing={2}>
+            <PatientSectionHeader
+              title="Find a professional"
+              helper={`${availableDoctors.length} verified provider${availableDoctors.length === 1 ? "" : "s"} accepting new clients.`}
+              action={filteredDoctors.length > 3 ? (
+                <Button variant="outlined" endIcon={<ArrowForward />} onClick={() => setShowAllDoctors((current) => !current)} sx={{ borderRadius: 999, bgcolor: "white" }}>
+                  {showAllDoctors ? "Show fewer" : `View all ${filteredDoctors.length}`}
+                </Button>
+              ) : undefined}
             />
-          </Grid>
-          <Grid size={{ xs: 12, lg: 4 }}>
-            <Paper sx={{ p: 3, height: "100%" }}>
-              <Stack spacing={2.25}>
-                <Box>
-                  <Typography variant="h5">Your care journey</Typography>
-                  <Typography variant="body2" color="text.secondary">A clear view of your progress through care.</Typography>
-                </Box>
-                {[
-                  { label: "Care account created", complete: true, helper: user.email_verified ? "Identity verified" : "Email verification pending" },
-                  { label: "Professional selected", complete: appointments.length > 0, helper: appointments.length > 0 ? "Connected through an appointment" : "Choose from available specialists" },
-                  { label: "Session completed", complete: completedAppointmentCount > 0, helper: completedAppointmentCount > 0 ? `${completedAppointmentCount} completed` : "No completed sessions yet" },
-                  { label: "Care summary shared", complete: false, helper: "Shared by your provider after care" },
-                ].map((step, index) => (
-                  <Stack key={step.label} direction="row" spacing={1.5} sx={{ alignItems: "flex-start" }}>
-                    <Avatar sx={{ width: 32, height: 32, fontSize: 14, bgcolor: step.complete ? "primary.main" : "rgba(20,33,61,0.08)", color: step.complete ? "white" : "text.secondary" }}>
-                      {step.complete ? <CheckCircle sx={{ fontSize: 18 }} /> : index + 1}
-                    </Avatar>
-                    <Box>
-                      <Typography variant="body2" sx={{ fontWeight: 800 }}>{step.label}</Typography>
-                      <Typography variant="caption" color="text.secondary">{step.helper}</Typography>
-                    </Box>
-                  </Stack>
-                ))}
-                <Divider />
-                <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.6 }}>
-                  Clinical notes remain private. Only summaries intentionally shared by your provider appear in your patient workspace.
-                </Typography>
-              </Stack>
-            </Paper>
-          </Grid>
-        </Grid>
+
+            <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
+              {["All specialties", ...specialties].map((specialty) => {
+                const selected = selectedSpecialty === specialty;
+                return (
+                  <Chip
+                    key={specialty}
+                    icon={specialty === "All specialties" ? <Search /> : undefined}
+                    label={specialty}
+                    color={selected ? "primary" : "default"}
+                    variant={selected ? "filled" : "outlined"}
+                    onClick={() => {
+                      setSelectedSpecialty(specialty);
+                      setShowAllDoctors(false);
+                    }}
+                    sx={{ fontWeight: 650, bgcolor: selected ? undefined : "white" }}
+                  />
+                );
+              })}
+            </Stack>
+
+            <Grid container spacing={2.5}>
+              {doctorLoadStatus === "loading" ? (
+                <Grid size={{ xs: 12 }}>
+                  <Paper sx={{ ...patientCardSx, p: 3 }}>
+                    <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
+                      <CircularProgress size={24} />
+                      <Typography color="text.secondary">Loading available professionals...</Typography>
+                    </Stack>
+                  </Paper>
+                </Grid>
+              ) : null}
+
+              {doctorLoadStatus === "error" ? (
+                <Grid size={{ xs: 12 }}>
+                  <Alert severity="error">{doctorLoadError}</Alert>
+                </Grid>
+              ) : null}
+
+              {doctorLoadStatus === "ready" && filteredDoctors.length === 0 ? (
+                <Grid size={{ xs: 12 }}>
+                  <Paper sx={{ ...patientCardSx, p: 3, textAlign: "center", boxShadow: "none" }}>
+                    <Typography sx={{ fontWeight: 750 }}>
+                      {availableDoctors.length === 0 ? "No professionals are available right now." : `No available professionals match ${selectedSpecialty}.`}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                      {availableDoctors.length === 0 ? "Please check back soon." : "Try another specialty or view all professionals."}
+                    </Typography>
+                  </Paper>
+                </Grid>
+              ) : null}
+
+              {visibleDoctors.map((professional) => (
+                <Grid size={{ xs: 12, sm: 6, lg: 4 }} key={professional.id}>
+                  <ProfessionalCard
+                    professional={professional}
+                    onRequest={openRequestDialog}
+                    requesting={requestingDoctorId === professional.id}
+                  />
+                </Grid>
+              ))}
+            </Grid>
+          </Stack>
+        </Box>
 
         <Dialog
           open={Boolean(requestConfirmationDoctor)}
@@ -2017,13 +3066,13 @@ function ClientDashboard({
                 <PersonSearch sx={{ fontSize: 32 }} />
               </Avatar>
               <Box>
-                <Typography variant="h5">Confirm service request</Typography>
+                <Typography variant="h5">Book your session</Typography>
                 <Typography color="text.secondary" sx={{ mt: 0.8, lineHeight: 1.65 }}>
-                  Are you sure you want to request the services of{" "}
+                  Choose when you would like to meet{" "}
                   <Box component="span" sx={{ color: "text.primary", fontWeight: 850 }}>
                     {requestConfirmationDoctor?.name}
                   </Box>
-                  ?
+                  .
                 </Typography>
               </Box>
 
@@ -2041,6 +3090,26 @@ function ClientDashboard({
                 </Paper>
               ) : null}
 
+              <Box sx={{ width: "100%", textAlign: "left" }}>
+                <TextField
+                  fullWidth
+                  label="Session date and time"
+                  type="datetime-local"
+                  value={requestedStartsAt}
+                  onChange={(event) => {
+                    setRequestDialogError(null);
+                    setRequestedStartsAt(event.target.value);
+                  }}
+                  slotProps={{
+                    inputLabel: { shrink: true },
+                    htmlInput: { min: toLocalInputValue(new Date(now + MIN_BOOKING_NOTICE_MS)), step: 900 },
+                  }}
+                  helperText="Book at least 12 hours ahead. The session room opens 10 minutes before the start time."
+                />
+              </Box>
+
+              {requestDialogError ? <Alert severity="error" sx={{ width: "100%", textAlign: "left" }}>{requestDialogError}</Alert> : null}
+
               <Stack direction={{ xs: "column-reverse", sm: "row" }} spacing={1} sx={{ width: "100%", justifyContent: "flex-end" }}>
                 <Button
                   variant="outlined"
@@ -2056,11 +3125,85 @@ function ClientDashboard({
                   disabled={Boolean(requestingDoctorId) || !requestConfirmationDoctor}
                   onClick={async () => {
                     if (!requestConfirmationDoctor) return;
-                    const requested = await handleRequestDoctor(requestConfirmationDoctor);
-                    if (requested) setRequestConfirmationDoctor(null);
+                    const appointment = await handleRequestDoctor(requestConfirmationDoctor);
+                    if (appointment) {
+                      setRequestConfirmationDoctor(null);
+                      setPaymentError(null);
+                      if (appointment.fee_cents > 0) {
+                        setPaymentAppointment(appointment);
+                      } else {
+                        setRequestMessage(`Request sent to ${appointment.professional.name}. No payment is required for this session.`);
+                      }
+                    }
                   }}
                 >
-                  {requestingDoctorId ? "Sending request..." : "Confirm request"}
+                  {requestingDoctorId ? "Creating request..." : "Continue to payment"}
+                </Button>
+              </Stack>
+            </Stack>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog
+          open={Boolean(paymentAppointment)}
+          onClose={() => {
+            if (!paymentInitializing) setPaymentAppointment(null);
+          }}
+          fullWidth
+          maxWidth="xs"
+          PaperProps={{ sx: { borderRadius: 3, overflow: "hidden" } }}
+        >
+          <Box sx={{ height: 7, background: "linear-gradient(90deg, #0BA4DB 0%, #08A88A 100%)" }} />
+          <DialogContent sx={{ p: { xs: 2.5, sm: 3.25 } }}>
+            <Stack spacing={2.5} sx={{ alignItems: "center", textAlign: "center" }}>
+              <Avatar sx={{ width: 66, height: 66, bgcolor: "rgba(11,164,219,0.11)", color: "#087FA8" }}>
+                <Paid sx={{ fontSize: 34 }} />
+              </Avatar>
+              <Box>
+                <Typography variant="overline" sx={{ color: "#087FA8", fontWeight: 900, letterSpacing: 1.4 }}>SECURE CHECKOUT</Typography>
+                <Typography variant="h5">Complete your service request</Typography>
+                <Typography color="text.secondary" sx={{ mt: 0.8, lineHeight: 1.65 }}>
+                  Pay securely with Paystack so {paymentAppointment?.professional.name} can accept and schedule your session.
+                </Typography>
+              </Box>
+
+              <Paper variant="outlined" sx={{ width: "100%", p: 2, bgcolor: "#F8FBFC", boxShadow: "none" }}>
+                <Stack spacing={1.25}>
+                  <Stack direction="row" sx={{ justifyContent: "space-between", gap: 2 }}>
+                    <Typography variant="body2" color="text.secondary">Professional</Typography>
+                    <Typography variant="body2" sx={{ fontWeight: 800, textAlign: "right" }}>{paymentAppointment?.professional.name}</Typography>
+                  </Stack>
+                  <Divider />
+                  <Stack direction="row" sx={{ justifyContent: "space-between", gap: 2, alignItems: "baseline" }}>
+                    <Typography variant="body2" color="text.secondary">Amount due</Typography>
+                    <Typography variant="h5" sx={{ fontWeight: 900, color: "primary.main" }}>
+                      {formatFee(paymentAppointment?.fee_cents, paymentAppointment?.currency)}
+                    </Typography>
+                  </Stack>
+                </Stack>
+              </Paper>
+
+              <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start", textAlign: "left" }}>
+                <Shield sx={{ color: "primary.main", fontSize: 19, mt: 0.15 }} />
+                <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.55 }}>
+                  Card and mobile-money details are entered on Paystack&apos;s secure checkout. Teladoc never stores them.
+                </Typography>
+              </Stack>
+
+              {paymentError ? <Alert severity="error" sx={{ width: "100%", textAlign: "left" }}>{paymentError}</Alert> : null}
+
+              <Stack direction={{ xs: "column-reverse", sm: "row" }} spacing={1} sx={{ width: "100%" }}>
+                <Button fullWidth variant="outlined" color="inherit" disabled={paymentInitializing} onClick={() => setPaymentAppointment(null)}>
+                  Pay later
+                </Button>
+                <Button
+                  fullWidth
+                  variant="contained"
+                  disabled={paymentInitializing || !paymentAppointment}
+                  onClick={() => paymentAppointment && void handlePaystackPayment(paymentAppointment)}
+                  startIcon={paymentInitializing ? <CircularProgress size={17} color="inherit" /> : <Paid />}
+                >
+                  {paymentInitializing ? "Opening Paystack..." : "Pay securely"}
                 </Button>
               </Stack>
             </Stack>
@@ -2093,11 +3236,13 @@ function AppointmentList({
   helper,
   items = appointments,
   emptyText = "No appointments to show.",
+  onPay,
 }: {
   title: string;
   helper: string;
   items?: Appointment[];
   emptyText?: string;
+  onPay?: (appointment: Appointment) => void;
 }) {
   return (
     <Paper sx={{ p: 3, height: "100%" }}>
@@ -2142,8 +3287,22 @@ function AppointmentList({
                       Join live session
                     </Button>
                   ) : null}
+                  {onPay && appointment.status === "Requested" && appointment.paymentStatus !== "paid" ? (
+                    <Button
+                      variant="contained"
+                      size="small"
+                      startIcon={<Paid />}
+                      onClick={() => onPay(appointment)}
+                      sx={{ alignSelf: "flex-start", mt: 0.5 }}
+                    >
+                      Pay securely
+                    </Button>
+                  ) : null}
                 </Stack>
-                <Chip label={appointment.status} color={statusColor(appointment.status)} sx={{ alignSelf: "flex-start" }} />
+                <Stack spacing={0.75} sx={{ alignItems: { xs: "flex-start", sm: "flex-end" } }}>
+                  <Chip label={appointment.status} color={statusColor(appointment.status)} />
+                  {appointment.paymentStatus === "paid" ? <Chip label="Payment received" color="success" size="small" variant="outlined" /> : null}
+                </Stack>
               </Stack>
             </Paper>
           ))}
@@ -2204,8 +3363,14 @@ function DoctorDashboard({ user, accessToken }: { user: AuthUser; accessToken: s
   const [appointmentLoadError, setAppointmentLoadError] = useState<string | null>(null);
   const [actingAppointmentId, setActingAppointmentId] = useState<string | null>(null);
   const [schedulingAppointmentId, setSchedulingAppointmentId] = useState<string | null>(null);
-  const [scheduledStartsAt, setScheduledStartsAt] = useState<Record<string, string>>({});
   const [scheduleFormError, setScheduleFormError] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  // Re-evaluate join buttons as session rooms open and close.
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
   const [decliningAppointmentId, setDecliningAppointmentId] = useState<string | null>(null);
   const [declineReasons, setDeclineReasons] = useState<Record<string, string>>({});
   const [declineFormError, setDeclineFormError] = useState<string | null>(null);
@@ -2246,32 +3411,16 @@ function DoctorDashboard({ user, accessToken }: { user: AuthUser; accessToken: s
   function openScheduleDialog(appointment: BackendAppointment) {
     setSchedulingAppointmentId(appointment.id);
     setScheduleFormError(null);
-    setScheduledStartsAt((current) => ({
-      ...current,
-      [appointment.id]: current[appointment.id] ?? localDateTimeInputValue(appointment.starts_at),
-    }));
   }
 
   async function handleAcceptRequest(appointment: BackendAppointment) {
-    const scheduledValue = scheduledStartsAt[appointment.id];
-    const scheduledDate = scheduledValue ? new Date(scheduledValue) : null;
-
-    if (!scheduledDate || Number.isNaN(scheduledDate.getTime())) {
-      setScheduleFormError("Please enter a valid date and time for the live session.");
-      return;
-    }
-
-    if (scheduledDate.getTime() < Date.now() + 30 * 60 * 1000) {
-      setScheduleFormError("Please schedule the live session at least 30 minutes from now.");
-      return;
-    }
-
     setActingAppointmentId(appointment.id);
     setActionMessage(null);
     setScheduleFormError(null);
 
     try {
-      await appointmentApi.accept(accessToken, appointment.id, scheduledDate.toISOString());
+      // The client chose the session time when booking.
+      await appointmentApi.accept(accessToken, appointment.id);
       await refreshAppointments();
       setSchedulingAppointmentId(null);
       setActionMessage(`Request from ${appointment.client.name} accepted.`);
@@ -2322,11 +3471,14 @@ function DoctorDashboard({ user, accessToken }: { user: AuthUser; accessToken: s
     }
   }
 
+  // Confirmed sessions whose room has closed are over and move to the cleared list.
+  const isSessionOver = (appointment: BackendAppointment) =>
+    appointment.status === "confirmed" && sessionJoinState(appointment, now) === "closed";
   const activeAppointments = requestedAppointments.filter((appointment) =>
-    ["pending_payment", "confirmed", "in_progress"].includes(appointment.status),
+    ["pending_payment", "confirmed", "in_progress"].includes(appointment.status) && !isSessionOver(appointment),
   );
   const clearedAppointments = requestedAppointments.filter((appointment) =>
-    ["completed", "declined", "cancelled_by_client", "cancelled_by_professional", "no_show"].includes(appointment.status),
+    ["completed", "declined", "cancelled_by_client", "cancelled_by_professional", "no_show"].includes(appointment.status) || isSessionOver(appointment),
   );
   const activeRequestCount = activeAppointments.length;
   const pendingRequestCount = requestedAppointments.filter((appointment) => appointment.status === "pending_payment").length;
@@ -2398,8 +3550,10 @@ function DoctorDashboard({ user, accessToken }: { user: AuthUser; accessToken: s
                   {activeAppointments.map((appointment) => {
                     const displayAppointment = backendAppointmentToAppointment(appointment);
                     const canRespond = appointment.status === "pending_payment";
+                    const paymentReceived = appointment.fee_cents === 0 || appointment.payment_status === "paid";
                     const canClear = appointment.status === "confirmed" || appointment.status === "in_progress";
                     const isActing = actingAppointmentId === appointment.id;
+                    const joinState = sessionJoinState(appointment, now);
 
                     return (
                       <Paper key={appointment.id} variant="outlined" sx={{ p: 2 }}>
@@ -2418,21 +3572,33 @@ function DoctorDashboard({ user, accessToken }: { user: AuthUser; accessToken: s
                                   Decline reason: {displayAppointment.declineReason}
                                 </Typography>
                               ) : null}
-                              {displayAppointment.meetingUrl ? (
+                              {joinState === "open" ? (
                                 <Button
-                                  variant="outlined"
+                                  variant="contained"
                                   size="small"
                                   startIcon={<Videocam />}
-                                  href={displayAppointment.meetingUrl}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  sx={{ alignSelf: "flex-start", mt: 0.5 }}
+                                  component={NextLink}
+                                  href={sessionRoomHref(appointment.id)}
+                                  sx={{ alignSelf: "flex-start", mt: 0.75 }}
                                 >
-                                  Open live session
+                                  Join session
                                 </Button>
+                              ) : joinState === "early" ? (
+                                <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
+                                  The session room opens 10 minutes before the start time.
+                                </Typography>
                               ) : null}
                             </Box>
-                            <Chip label={displayAppointment.status} color={statusColor(displayAppointment.status)} sx={{ alignSelf: "flex-start" }} />
+                            <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", justifyContent: { sm: "flex-end" } }}>
+                              {canRespond ? (
+                                <Chip
+                                  label={paymentReceived ? "Payment received" : "Awaiting payment"}
+                                  color={paymentReceived ? "success" : "warning"}
+                                  variant={paymentReceived ? "filled" : "outlined"}
+                                />
+                              ) : null}
+                              <Chip label={displayAppointment.status} color={statusColor(displayAppointment.status)} />
+                            </Stack>
                           </Stack>
 
                           {canRespond ? (
@@ -2442,10 +3608,10 @@ function DoctorDashboard({ user, accessToken }: { user: AuthUser; accessToken: s
                                   size="small"
                                   variant="contained"
                                   startIcon={<CheckCircle />}
-                                  disabled={isActing}
+                                  disabled={isActing || !paymentReceived}
                                   onClick={() => openScheduleDialog(appointment)}
                                 >
-                                  Accept
+                                  {paymentReceived ? "Accept" : "Awaiting payment"}
                                 </Button>
                                 <Button
                                   size="small"
@@ -2498,6 +3664,7 @@ function DoctorDashboard({ user, accessToken }: { user: AuthUser; accessToken: s
 
                   {clearedAppointments.map((appointment) => {
                     const displayAppointment = backendAppointmentToAppointment(appointment);
+                    const duration = formatMeetingDuration(appointment.meeting?.duration_seconds);
 
                     return (
                       <Paper key={appointment.id} variant="outlined" sx={{ p: 2 }}>
@@ -2515,8 +3682,18 @@ function DoctorDashboard({ user, accessToken }: { user: AuthUser; accessToken: s
                                 Decline reason: {displayAppointment.declineReason}
                               </Typography>
                             ) : null}
+                            {duration ? (
+                              <Typography variant="body2" sx={{ color: "primary.main", fontWeight: 700, mt: 0.5 }}>
+                                Session lasted {duration}
+                              </Typography>
+                            ) : null}
                           </Box>
-                          <Chip label={displayAppointment.status} color={statusColor(displayAppointment.status)} sx={{ alignSelf: "flex-start" }} />
+                          <Chip
+                            label={isSessionOver(appointment) ? "Not attended" : displayAppointment.status}
+                            color={isSessionOver(appointment) ? "error" : statusColor(displayAppointment.status)}
+                            variant={isSessionOver(appointment) ? "outlined" : "filled"}
+                            sx={{ alignSelf: "flex-start" }}
+                          />
                         </Stack>
                       </Paper>
                     );
@@ -2539,9 +3716,9 @@ function DoctorDashboard({ user, accessToken }: { user: AuthUser; accessToken: s
                   <Stack spacing={2.5}>
                     <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "flex-start", gap: 2 }}>
                       <Box>
-                        <Typography variant="h5">Schedule live session</Typography>
+                        <Typography variant="h5">Accept session request</Typography>
                         <Typography color="text.secondary" sx={{ mt: 0.5 }}>
-                          Pick the date and time for {schedulingAppointment.client.name}. A live session link will be created automatically.
+                          {schedulingAppointment.client.name} chose the time below. Accepting confirms it and opens a session room in the app.
                         </Typography>
                       </Box>
                       <IconButton
@@ -2565,20 +3742,13 @@ function DoctorDashboard({ user, accessToken }: { user: AuthUser; accessToken: s
                       </Typography>
                     </Paper>
 
-                    <TextField
-                      label="Session date and time"
-                      type="datetime-local"
-                      value={scheduledStartsAt[schedulingAppointment.id] ?? ""}
-                      onChange={(event) => {
-                        setScheduleFormError(null);
-                        setScheduledStartsAt((current) => ({
-                          ...current,
-                          [schedulingAppointment.id]: event.target.value,
-                        }));
-                      }}
-                      InputLabelProps={{ shrink: true }}
-                      autoFocus
-                    />
+                    <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", p: 2, borderRadius: 2, bgcolor: "rgba(17,94,89,0.06)" }}>
+                      <CalendarMonth sx={{ color: "primary.main" }} />
+                      <Box>
+                        <Typography variant="body2" color="text.secondary">Requested time</Typography>
+                        <Typography sx={{ fontWeight: 800 }}>{formatDisplayDateTime(schedulingAppointment.starts_at)}</Typography>
+                      </Box>
+                    </Stack>
 
                     <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ justifyContent: "flex-end" }}>
                       <Button
@@ -2597,7 +3767,7 @@ function DoctorDashboard({ user, accessToken }: { user: AuthUser; accessToken: s
                         disabled={actingAppointmentId === schedulingAppointment.id}
                         onClick={() => handleAcceptRequest(schedulingAppointment)}
                       >
-                        {actingAppointmentId === schedulingAppointment.id ? "Scheduling..." : "Schedule and accept"}
+                        {actingAppointmentId === schedulingAppointment.id ? "Accepting..." : "Accept request"}
                       </Button>
                     </Stack>
                   </Stack>
@@ -3299,7 +4469,6 @@ function ActiveDashboard({
 function HomePageContent() {
   const router = useRouter();
   const { session, status, dashboardRole, updateProfile, logout } = useAuth();
-  const [virtualCareOpen, setVirtualCareOpen] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
 
   return (
@@ -3308,7 +4477,7 @@ function HomePageContent() {
       userName={session?.user.full_name}
       onOpenDoctors={() => router.push("/doctors")}
       onOpenCompletedSessions={() => router.push("/sessions/completed")}
-      onOpenVirtualCare={() => setVirtualCareOpen(true)}
+      onOpenVirtualCare={() => router.push("/virtual-care")}
       onOpenProfile={() => router.push("/profile")}
       onLogout={() => setLogoutConfirmOpen(true)}
     >
@@ -3327,14 +4496,12 @@ function HomePageContent() {
           user={session.user}
           accessToken={session.tokens.access_token}
           onUpdateProfile={updateProfile}
-          onOpenVirtualCare={() => setVirtualCareOpen(true)}
+          onOpenVirtualCare={() => router.push("/virtual-care")}
           onOpenProfile={() => router.push("/profile")}
         />
       ) : (
         <LandingPage />
       )}
-
-      <VirtualCareDialog open={virtualCareOpen} onClose={() => setVirtualCareOpen(false)} />
 
       <Dialog open={logoutConfirmOpen} onClose={() => setLogoutConfirmOpen(false)} fullWidth maxWidth="xs">
         <DialogContent>
