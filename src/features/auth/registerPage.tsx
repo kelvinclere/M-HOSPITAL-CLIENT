@@ -16,13 +16,14 @@ import {
   MenuItem,
   Select,
   Stack,
-  Tab,
-  Tabs,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from "@mui/material";
 import type { SelectChangeEvent } from "@mui/material/Select";
 import { useAuth } from "@/src/features/auth/AuthContext";
+import { tokens } from "@/src/theme/appTheme";
 import type { ProfessionalProfileRegistration, RegisterPayload } from "@/src/types/auth";
 
 const professionalTypes = [
@@ -111,21 +112,40 @@ export function RegisterPage({ onLoginClick }: RegisterPageProps) {
 
   return (
     <Box component="form" onSubmit={handleSubmit}>
-      <Stack spacing={2}>
+      <Stack spacing={2.25}>
         {error || formError ? <Alert severity="error">{formError ?? error}</Alert> : null}
 
-        <Tabs
+        <ToggleButtonGroup
+          exclusive
+          fullWidth
+          size="small"
           value={registerRole}
-          onChange={(_, value: "client" | "professional") => setRegisterRole(value)}
-          variant="fullWidth"
+          onChange={(_, value: "client" | "professional" | null) => value && setRegisterRole(value)}
+          aria-label="Account type"
           sx={{
-            minHeight: 40,
-            "& .MuiTab-root": { minHeight: 40 },
+            p: 0.5,
+            gap: 0.5,
+            borderRadius: 2,
+            bgcolor: "#F2F4F7",
+            "& .MuiToggleButton-root": {
+              border: 0,
+              borderRadius: "6px !important",
+              textTransform: "none",
+              fontWeight: 500,
+              color: "text.secondary",
+              py: 0.75,
+            },
+            "& .Mui-selected": {
+              bgcolor: `${tokens.surface} !important`,
+              color: "text.primary !important",
+              fontWeight: 600,
+              boxShadow: "0 1px 2px rgba(16,24,40,0.08)",
+            },
           }}
         >
-          <Tab value="client" label="Client" />
-          <Tab value="professional" label="Doctor" />
-        </Tabs>
+          <ToggleButton value="client">I&apos;m seeking care</ToggleButton>
+          <ToggleButton value="professional">I&apos;m a professional</ToggleButton>
+        </ToggleButtonGroup>
 
         <Grid container spacing={1.5}>
           <Grid size={{ xs: 12, sm: 6 }}>
@@ -201,6 +221,8 @@ export function RegisterPage({ onLoginClick }: RegisterPageProps) {
         </Grid>
 
         {registerRole === "professional" ? (
+          <Box sx={{ pt: 2, borderTop: `1px solid ${tokens.border}` }}>
+          <Typography variant="subtitle2" sx={{ mb: 1.5 }}>Professional details</Typography>
           <Grid container spacing={1.5}>
             <Grid size={{ xs: 12 }}>
               <TextField select fullWidth required name="professional_type" label="Professional type" size="small" defaultValue="therapist">
@@ -251,15 +273,16 @@ export function RegisterPage({ onLoginClick }: RegisterPageProps) {
               <TextField fullWidth name="session_duration_minutes" label="Session minutes" type="number" size="small" defaultValue={50} />
             </Grid>
           </Grid>
+          </Box>
         ) : null}
 
-        <Button type="submit" variant="contained" size="large" disabled={loading}>
-          {loading ? "Creating account..." : "Create account"}
+        <Button type="submit" variant="contained" size="large" fullWidth disabled={loading}>
+          {loading ? "Creating account…" : "Create account"}
         </Button>
         {onLoginClick ? (
-          <Typography variant="body2" sx={{ color: "text.primary", textAlign: "center" }}>
+          <Typography variant="body2" color="text.secondary" sx={{ textAlign: "center" }}>
             Already have an account?{" "}
-            <Button variant="text" onClick={onLoginClick} sx={{ minHeight: 0, p: 0, verticalAlign: "baseline", fontSize: "inherit", fontWeight: 800 }}>
+            <Button variant="text" onClick={onLoginClick} sx={{ minHeight: 0, minWidth: 0, p: 0, verticalAlign: "baseline", fontSize: "inherit" }}>
               Sign in
             </Button>
           </Typography>

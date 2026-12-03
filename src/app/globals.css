@@ -1,22 +1,22 @@
 @import "tailwindcss";
 
 :root {
-  --radius: 0.75rem;
-  --background: oklch(0.985 0.004 166);
-  --foreground: oklch(0.22 0.035 245);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.22 0.035 245);
-  --primary: oklch(0.39 0.08 180);
-  --primary-foreground: oklch(0.99 0.005 180);
-  --secondary: oklch(0.75 0.15 67);
-  --secondary-foreground: oklch(0.24 0.04 50);
-  --muted: oklch(0.96 0.008 220);
-  --muted-foreground: oklch(0.51 0.025 235);
-  --accent: oklch(0.95 0.025 175);
-  --accent-foreground: oklch(0.31 0.065 180);
-  --border: oklch(0.91 0.015 220);
-  --input: oklch(0.88 0.015 220);
-  --ring: oklch(0.52 0.1 180);
+  --radius: 0.625rem;
+  --background: #F6F8FA;
+  --foreground: #101828;
+  --card: #FFFFFF;
+  --card-foreground: #101828;
+  --primary: #0B7A74;
+  --primary-foreground: #FFFFFF;
+  --secondary: #0E1B3D;
+  --secondary-foreground: #FFFFFF;
+  --muted: #F2F4F7;
+  --muted-foreground: #526079;
+  --accent: #E8F4F3;
+  --accent-foreground: #08625D;
+  --border: #E4E8EE;
+  --input: #D0D6DF;
+  --ring: #0B7A74;
 }
 
 @theme inline {
@@ -51,6 +51,7 @@ html {
 }
 
 body {
+  -webkit-font-smoothing: antialiased;
   background: var(--background);
   color: var(--foreground);
   margin: 0;

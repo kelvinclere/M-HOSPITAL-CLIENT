@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { VirtualCarePage } from "@/src/features/home/HomePage";
+import { VirtualCarePage } from "@/src/features/virtual-care/VirtualCarePage";
 
 export const metadata: Metadata = {
   title: "Virtual care check-in | M-Hospital",

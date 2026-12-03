@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect } from "react";
-import { Box, CircularProgress, CssBaseline, Stack, ThemeProvider, Typography } from "@mui/material";
 import { useRouter } from "next/navigation";
+import { AppProviders } from "@/src/components/AppShell";
+import { LoadingState } from "@/src/components/ui-kit";
 import { AuthPanel } from "@/src/features/auth/AuthPanel";
-import { AuthProvider, useAuth } from "@/src/features/auth/AuthContext";
-import { appTheme } from "@/src/theme/appTheme";
+import { useAuth } from "@/src/features/auth/AuthContext";
 
 type AuthRoutePageProps = {
   initialMode: "login" | "register";
@@ -19,33 +19,23 @@ function AuthRouteContent({ initialMode }: AuthRoutePageProps) {
     if (status === "authenticated") router.replace("/");
   }, [router, status]);
 
+  if (status === "loading" || status === "authenticated") {
+    return <LoadingState fullPage label={status === "authenticated" ? "Taking you to your dashboard…" : "Checking your session…"} />;
+  }
+
   return (
-    <ThemeProvider theme={appTheme}>
-      <CssBaseline />
-      {status === "loading" || status === "authenticated" ? (
-        <Box sx={{ minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", bgcolor: "#F4F6F7" }}>
-          <Stack spacing={2} sx={{ alignItems: "center" }}>
-            <CircularProgress />
-            <Typography color="text.secondary">
-              {status === "authenticated" ? "Taking you to your dashboard..." : "Checking your session..."}
-            </Typography>
-          </Stack>
-        </Box>
-      ) : (
-        <AuthPanel
-          key={initialMode}
-          initialMode={initialMode}
-          onModeChange={(mode) => router.push(mode === "login" ? "/login" : "/register")}
-        />
-      )}
-    </ThemeProvider>
+    <AuthPanel
+      key={initialMode}
+      initialMode={initialMode}
+      onModeChange={(mode) => router.push(mode === "login" ? "/login" : "/register")}
+    />
   );
 }
 
 export function AuthRoutePage(props: AuthRoutePageProps) {
   return (
-    <AuthProvider>
+    <AppProviders>
       <AuthRouteContent {...props} />
-    </AuthProvider>
+    </AppProviders>
   );
 }

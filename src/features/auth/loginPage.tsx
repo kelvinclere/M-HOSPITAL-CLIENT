@@ -1,11 +1,10 @@
 "use client";
 
 import { useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from "react";
-import { ArrowForward, EmailOutlined, KeyOutlined, MarkEmailReadOutlined, Visibility, VisibilityOff } from "@mui/icons-material";
-import { Alert, Box, Button, CircularProgress, IconButton, InputAdornment, Stack, TextField, Typography } from "@mui/material";
-
-const authHeadingFont = "var(--font-heading), var(--font-body), Inter, sans-serif";
+import { Visibility, VisibilityOff } from "@mui/icons-material";
+import { Alert, Box, Button, CircularProgress, Divider, IconButton, InputAdornment, Stack, TextField, Typography } from "@mui/material";
 import { useAuth } from "@/src/features/auth/AuthContext";
+import { tokens } from "@/src/theme/appTheme";
 import type { TwoFactorChallenge } from "@/src/types/auth";
 
 type LoginPageProps = {
@@ -14,48 +13,10 @@ type LoginPageProps = {
 
 const OTP_LENGTH = 6;
 const emptyOtp = () => Array<string>(OTP_LENGTH).fill("");
-const authFieldSx = {
-  "& .MuiInputBase-input": {
-    bgcolor: "transparent !important",
-  },
-  "& input:-webkit-autofill, & input:-webkit-autofill:hover, & input:-webkit-autofill:focus": {
-    WebkitTextFillColor: "#14213D",
-    WebkitBoxShadow: "0 0 0 1000px #F7F9FA inset",
-    caretColor: "#14213D",
-  },
-  "& .MuiOutlinedInput-root": {
-    minHeight: 50,
-    borderRadius: 3,
-    bgcolor: "#F7F9FA",
-    fontSize: 15.5,
-    transition: "box-shadow 160ms ease, background-color 160ms ease",
-    "& fieldset": { borderColor: "rgba(20,33,61,0.1)" },
-    "&:hover fieldset": { borderColor: "rgba(17,94,89,0.45)" },
-    "&.Mui-focused": {
-      bgcolor: "#FFFFFF",
-      boxShadow: "0 0 0 4px rgba(17,94,89,0.1)",
-    },
-    "&.Mui-focused fieldset": { borderColor: "primary.main", borderWidth: 1.5 },
-  },
-  "& input::placeholder": { color: "#8A96A6", opacity: 1 },
-};
-
-const primaryButtonSx = {
-  minHeight: 50,
-  borderRadius: 999,
-  fontSize: 16,
-  background: "linear-gradient(135deg, #1A7A72 0%, #115E59 55%, #0B4642 100%)",
-  boxShadow: "0 14px 30px rgba(17,94,89,0.28)",
-  transition: "transform 180ms ease, box-shadow 180ms ease",
-  "& .MuiButton-endIcon": { transition: "transform 180ms ease" },
-  "&:hover": { transform: "translateY(-1px)", boxShadow: "0 18px 36px rgba(17,94,89,0.34)" },
-  "&:hover .MuiButton-endIcon": { transform: "translateX(4px)" },
-  "&.Mui-disabled": { background: "rgba(17,94,89,0.35)", boxShadow: "none" },
-};
 
 function FieldLabel({ htmlFor, children }: { htmlFor: string; children: string }) {
   return (
-    <Typography component="label" htmlFor={htmlFor} sx={{ display: "block", mb: 0.85, fontSize: 14, fontWeight: 700, color: "text.primary" }}>
+    <Typography component="label" htmlFor={htmlFor} sx={{ display: "block", mb: 0.75, fontSize: 14, fontWeight: 500, color: "text.primary" }}>
       {children}
     </Typography>
   );
@@ -181,26 +142,22 @@ export function LoginPage({ onRegisterClick }: LoginPageProps) {
     return (
       <Box component="form" onSubmit={handleOtpSubmit}>
         <Stack spacing={2.5}>
-          <Stack direction="row" spacing={1.75} sx={{ alignItems: "center", p: 2, borderRadius: 3.5, bgcolor: "rgba(17,94,89,0.06)", border: "1px solid rgba(17,94,89,0.12)" }}>
-            <Box sx={{ width: 46, height: 46, flexShrink: 0, display: "grid", placeItems: "center", borderRadius: 3, color: "white", background: "linear-gradient(135deg, #1A7A72, #0B4642)", boxShadow: "0 10px 22px rgba(17,94,89,0.25)" }}>
-              <MarkEmailReadOutlined />
-            </Box>
-            <Box sx={{ minWidth: 0 }}>
-              <Typography sx={{ fontFamily: authHeadingFont, fontWeight: 800, fontSize: "1.05rem" }}>Check your email</Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.55 }}>
-                Enter the 6-digit OTP sent to <Box component="span" sx={{ color: "text.primary", fontWeight: 700 }}>{challenge.masked_email ?? "your registered email address"}</Box>. {expiryText}
-              </Typography>
-            </Box>
-          </Stack>
+          <Box>
+            <Typography variant="h5">Check your email</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+              Enter the 6-digit code sent to{" "}
+              <Box component="span" sx={{ color: "text.primary", fontWeight: 500 }}>{challenge.masked_email ?? "your registered email address"}</Box>. {expiryText}
+            </Typography>
+          </Box>
 
-          {error ? <Alert severity="error" sx={{ borderRadius: 3 }}>{error}</Alert> : null}
-          {resendMessage ? <Alert severity="success" sx={{ borderRadius: 3 }}>{resendMessage}</Alert> : null}
+          {error ? <Alert severity="error">{error}</Alert> : null}
+          {resendMessage ? <Alert severity="success">{resendMessage}</Alert> : null}
 
           <Box
             role="group"
             aria-label="One-time password"
             onPaste={handleOtpPaste}
-            sx={{ display: "flex", justifyContent: "space-between", gap: { xs: 0.75, sm: 1.25 } }}
+            sx={{ display: "flex", justifyContent: "space-between", gap: { xs: 0.75, sm: 1 } }}
           >
             {otpDigits.map((digit, index) => (
               <TextField
@@ -224,31 +181,18 @@ export function LoginPage({ onRegisterClick }: LoginPageProps) {
                   },
                 }}
                 sx={{
-                  ...authFieldSx,
                   flex: 1,
-                  maxWidth: 64,
-                  "& .MuiOutlinedInput-root": {
-                    ...authFieldSx["& .MuiOutlinedInput-root"],
-                    minHeight: { xs: 52, sm: 62 },
-                    bgcolor: digit ? "#FFFFFF" : "#F7F9FA",
-                    "& fieldset": { borderColor: digit ? "rgba(17,94,89,0.45)" : "rgba(20,33,61,0.1)" },
-                  },
-                  "& input": {
-                    p: 0,
-                    textAlign: "center",
-                    fontFamily: authHeadingFont,
-                    fontSize: { xs: "1.35rem", sm: "1.6rem" },
-                    fontWeight: 800,
-                    color: "primary.main",
-                  },
+                  maxWidth: 56,
+                  "& .MuiOutlinedInput-root": { height: { xs: 48, sm: 56 } },
+                  "& input": { p: 0, textAlign: "center", fontSize: { xs: "1.25rem", sm: "1.5rem" }, fontWeight: 600 },
                 }}
               />
             ))}
           </Box>
 
           {challenge.development_otp ? (
-            <Typography variant="caption" sx={{ color: "text.secondary", textAlign: "center" }}>
-              Development mode: the OTP has been filled in automatically.
+            <Typography variant="caption" color="text.secondary">
+              Development mode: the code has been filled in automatically.
             </Typography>
           ) : null}
 
@@ -256,20 +200,20 @@ export function LoginPage({ onRegisterClick }: LoginPageProps) {
             type="submit"
             variant="contained"
             size="large"
+            fullWidth
             disabled={loading || otpDigits.some((digit) => !digit)}
-            endIcon={loading ? <CircularProgress size={18} sx={{ color: "white" }} /> : <ArrowForward />}
-            sx={primaryButtonSx}
+            startIcon={loading ? <CircularProgress size={16} color="inherit" /> : undefined}
           >
-            {loading ? "Verifying..." : "Verify OTP"}
+            {loading ? "Verifying…" : "Verify and continue"}
           </Button>
 
-          <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ justifyContent: "space-between", alignItems: "center" }}>
-            <Button type="button" variant="text" disabled={resending} onClick={handleResendOtp} sx={{ borderRadius: 999, px: 1.5 }}>
-              {resending ? "Sending..." : "Resend OTP"}
+          <Stack direction="row" spacing={1} sx={{ justifyContent: "space-between", alignItems: "center" }}>
+            <Button type="button" size="small" disabled={resending} onClick={handleResendOtp}>
+              {resending ? "Sending…" : "Resend code"}
             </Button>
             <Button
               type="button"
-              variant="text"
+              size="small"
               color="inherit"
               onClick={() => {
                 setChallenge(null);
@@ -277,7 +221,6 @@ export function LoginPage({ onRegisterClick }: LoginPageProps) {
                 setResendMessage(null);
                 clearError();
               }}
-              sx={{ borderRadius: 999, px: 1.5, color: "text.secondary" }}
             >
               Use different credentials
             </Button>
@@ -289,11 +232,11 @@ export function LoginPage({ onRegisterClick }: LoginPageProps) {
 
   return (
     <Box component="form" onSubmit={handleSubmit}>
-      <Stack spacing={2}>
-        {error ? <Alert severity="error" sx={{ borderRadius: 3 }}>{error}</Alert> : null}
+      <Stack spacing={2.25}>
+        {error ? <Alert severity="error">{error}</Alert> : null}
 
         <Box>
-          <FieldLabel htmlFor="login-email">Email address</FieldLabel>
+          <FieldLabel htmlFor="login-email">Email</FieldLabel>
           <TextField
             id="login-email"
             fullWidth
@@ -302,16 +245,6 @@ export function LoginPage({ onRegisterClick }: LoginPageProps) {
             type="email"
             placeholder="you@example.com"
             autoComplete="email"
-            sx={authFieldSx}
-            slotProps={{
-              input: {
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <EmailOutlined fontSize="small" sx={{ color: "primary.main" }} />
-                  </InputAdornment>
-                ),
-              },
-            }}
           />
         </Box>
         <Box>
@@ -324,18 +257,12 @@ export function LoginPage({ onRegisterClick }: LoginPageProps) {
             type={showPassword ? "text" : "password"}
             placeholder="Enter your password"
             autoComplete="current-password"
-            sx={authFieldSx}
             slotProps={{
               input: {
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <KeyOutlined fontSize="small" sx={{ color: "primary.main" }} />
-                  </InputAdornment>
-                ),
                 endAdornment: (
                   <InputAdornment position="end">
-                    <IconButton aria-label={showPassword ? "Hide password" : "Show password"} edge="end" onClick={() => setShowPassword((current) => !current)}>
-                      {showPassword ? <VisibilityOff fontSize="small" sx={{ color: "text.secondary" }} /> : <Visibility fontSize="small" sx={{ color: "text.secondary" }} />}
+                    <IconButton size="small" aria-label={showPassword ? "Hide password" : "Show password"} edge="end" onClick={() => setShowPassword((current) => !current)}>
+                      {showPassword ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
                     </IconButton>
                   </InputAdornment>
                 ),
@@ -347,26 +274,19 @@ export function LoginPage({ onRegisterClick }: LoginPageProps) {
           type="submit"
           variant="contained"
           size="large"
+          fullWidth
           disabled={loading}
-          endIcon={loading ? <CircularProgress size={18} sx={{ color: "white" }} /> : <ArrowForward />}
-          sx={{ ...primaryButtonSx, mt: 0.5 }}
+          startIcon={loading ? <CircularProgress size={16} color="inherit" /> : undefined}
+          sx={{ mt: 0.5 }}
         >
-          {loading ? "Signing in..." : "Sign in"}
+          {loading ? "Signing in…" : "Sign in"}
         </Button>
 
-        <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", py: 0 }}>
-          <Box sx={{ flex: 1, height: "1px", bgcolor: "rgba(20,33,61,0.08)" }} />
-          <Typography variant="caption" sx={{ color: "text.secondary", fontWeight: 600 }}>New to Teladoc?</Typography>
-          <Box sx={{ flex: 1, height: "1px", bgcolor: "rgba(20,33,61,0.08)" }} />
-        </Stack>
+        <Divider sx={{ "&::before, &::after": { borderColor: tokens.border } }}>
+          <Typography variant="caption" color="text.secondary">New to Teladoc?</Typography>
+        </Divider>
 
-        <Button
-          type="button"
-          variant="outlined"
-          size="large"
-          onClick={onRegisterClick}
-          sx={{ minHeight: 48, borderRadius: 999, fontSize: 15.5, borderColor: "rgba(17,94,89,0.3)", "&:hover": { borderColor: "primary.main", bgcolor: "rgba(17,94,89,0.04)" } }}
-        >
+        <Button type="button" variant="outlined" size="large" fullWidth onClick={onRegisterClick}>
           Create an account
         </Button>
       </Stack>
