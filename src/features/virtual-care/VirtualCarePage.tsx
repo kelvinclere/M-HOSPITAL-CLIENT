@@ -4,7 +4,7 @@ import { useState } from "react";
 import NextLink from "next/link";
 import { ArrowBack, ArrowForward, CheckRounded, SelfImprovementOutlined } from "@mui/icons-material";
 import { Alert, Box, Button, LinearProgress, Paper, Stack, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
-import { AppProviders, SiteFrame } from "@/src/components/AppShell";
+import { SiteFrame } from "@/src/components/AppShell";
 import { IconBadge, PageContainer } from "@/src/components/ui-kit";
 import { tokens } from "@/src/theme/appTheme";
 
@@ -384,10 +384,8 @@ function VirtualCareContent() {
 
 export function VirtualCarePage() {
   return (
-    <AppProviders>
       <SiteFrame>
         <VirtualCareContent />
       </SiteFrame>
-    </AppProviders>
   );
 }

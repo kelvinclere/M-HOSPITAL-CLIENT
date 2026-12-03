@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CheckCircleOutline, ErrorOutline, LockOutlined } from "@mui/icons-material";
 import { Box, Button, CircularProgress, Paper, Stack, Typography } from "@mui/material";
-import { AppProviders } from "@/src/components/AppShell";
 import { BrandLogo } from "@/src/components/BrandLogo";
 import { IconBadge } from "@/src/components/ui-kit";
 import { useAuth } from "@/src/features/auth/AuthContext";
@@ -92,8 +91,6 @@ function CallbackContent() {
 
 export function PaystackCallbackPage() {
   return (
-    <AppProviders>
       <CallbackContent />
-    </AppProviders>
   );
 }

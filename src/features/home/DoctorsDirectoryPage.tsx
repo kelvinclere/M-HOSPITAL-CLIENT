@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import NextLink from "next/link";
 import { PersonSearchOutlined, Search } from "@mui/icons-material";
 import { Alert, Box, Button, Grid, InputAdornment, MenuItem, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
-import { AppProviders, SiteFrame } from "@/src/components/AppShell";
+import { SiteFrame } from "@/src/components/AppShell";
 import { ProfessionalCard } from "@/src/components/ProfessionalCard";
 import { EmptyState, LoadingState, PageContainer, PageHeader, Panel } from "@/src/components/ui-kit";
 import { useAuth } from "@/src/features/auth/AuthContext";
@@ -232,10 +232,8 @@ function DoctorsDirectoryContent() {
 
 export function DoctorsDirectoryPage() {
   return (
-    <AppProviders>
       <SiteFrame>
         <DoctorsDirectoryContent />
       </SiteFrame>
-    </AppProviders>
   );
 }

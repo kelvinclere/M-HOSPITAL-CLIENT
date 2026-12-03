@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import NextLink from "next/link";
 import { CheckCircleOutline, HistoryOutlined, PeopleOutline, Search, Star, StarBorderRounded, VideocamOutlined } from "@mui/icons-material";
 import { Alert, Avatar, Box, Button, Grid, InputAdornment, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
-import { AppProviders, SiteFrame } from "@/src/components/AppShell";
+import { SiteFrame } from "@/src/components/AppShell";
 import { SessionRatingDialog } from "@/src/components/SessionRatingDialog";
 import { EmptyState, LoadingState, PageContainer, PageHeader, Panel, RowList, StatCard } from "@/src/components/ui-kit";
 import { useAuth } from "@/src/features/auth/AuthContext";
@@ -312,10 +312,8 @@ function CompletedSessionsContent() {
 
 export function CompletedSessionsPage() {
   return (
-    <AppProviders>
       <SiteFrame>
         <CompletedSessionsContent />
       </SiteFrame>
-    </AppProviders>
   );
 }

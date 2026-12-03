@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, Avatar, Box, CircularProgress, Grid, LinearProgress, Stack, Switch, Typography } from "@mui/material";
-import { AppProviders, SiteFrame } from "@/src/components/AppShell";
+import { SiteFrame } from "@/src/components/AppShell";
 import { KeyValue, LoadingState, PageContainer, Panel, StatusPill } from "@/src/components/ui-kit";
 import { useAuth } from "@/src/features/auth/AuthContext";
 import { formatApiError } from "@/src/lib/api";
@@ -218,10 +218,8 @@ function ProfileContent() {
 
 export function ProfilePage() {
   return (
-    <AppProviders>
       <SiteFrame>
         <ProfileContent />
       </SiteFrame>
-    </AppProviders>
   );
 }

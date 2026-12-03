@@ -74,16 +74,42 @@ export function LandingPage() {
         sx={{
           position: "relative",
           overflow: "hidden",
+          display: "flex",
+          flexDirection: "column",
           borderBottom: `1px solid ${tokens.border}`,
           bgcolor: "#F3F8FB",
-          backgroundImage: {
-            md: "linear-gradient(90deg, #F3F8FB 0%, rgba(243,248,251,0.94) 34%, rgba(243,248,251,0) 62%), url('/assets/landing1.png')",
-          },
-          backgroundSize: "cover",
-          backgroundPosition: "center right",
         }}
       >
-        <Box sx={{ ...sectionSx, py: { xs: 6, md: 12 }, minHeight: { md: 560 }, display: "flex", alignItems: "center" }}>
+        {/* One optimized, priority-loaded image: a full-bleed backdrop on desktop, a card below the text on mobile. */}
+        <Box
+          sx={{
+            position: { xs: "relative", md: "absolute" },
+            inset: { md: 0 },
+            order: { xs: 2 },
+            mx: { xs: 2, md: 0 },
+            mb: { xs: 4, md: 0 },
+            aspectRatio: { xs: "16 / 10", md: "auto" },
+            borderRadius: { xs: 3, md: 0 },
+            overflow: "hidden",
+            "&::after": {
+              content: "''",
+              position: "absolute",
+              inset: 0,
+              display: { xs: "none", md: "block" },
+              background: "linear-gradient(90deg, #F3F8FB 0%, rgba(243,248,251,0.94) 34%, rgba(243,248,251,0) 62%)",
+            },
+          }}
+        >
+          <Image
+            src="/assets/landing1.png"
+            alt="A clinician talking with a patient"
+            fill
+            priority
+            sizes="100vw"
+            style={{ objectFit: "cover", objectPosition: "75% center" }}
+          />
+        </Box>
+        <Box sx={{ ...sectionSx, width: "100%", position: "relative", py: { xs: 6, md: 12 }, minHeight: { md: 560 }, display: "flex", alignItems: "center" }}>
           <Stack spacing={3} sx={{ maxWidth: 540 }}>
             <Stack
               direction="row"
@@ -139,11 +165,6 @@ export function LandingPage() {
           </Stack>
         </Box>
 
-        <Box sx={{ display: { xs: "block", md: "none" }, px: 2, pb: 4 }}>
-          <Box sx={{ position: "relative", aspectRatio: "16 / 10", borderRadius: 3, overflow: "hidden" }}>
-            <Image src="/assets/landing1.png" alt="A clinician talking with a patient" fill sizes="100vw" style={{ objectFit: "cover", objectPosition: "75% center" }} />
-          </Box>
-        </Box>
       </Box>
 
       {/* Trust strip */}

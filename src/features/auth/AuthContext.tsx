@@ -29,6 +29,16 @@ function isAuthSession(response: LoginResponse): response is AuthSession {
   return "tokens" in response;
 }
 
+/** True when the JWT's `exp` is at least `marginMs` away. Never trusted for authorization, only for UI timing. */
+function accessTokenValidFor(token: string, marginMs: number) {
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))) as { exp?: number };
+    return typeof payload.exp === "number" && payload.exp * 1000 - Date.now() > marginMs;
+  } catch {
+    return false;
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSessionState] = useState<AuthSession | null>(null);
   const [status, setStatus] = useState<AuthStatus>("loading");
@@ -53,6 +63,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!stored) {
         if (active) setStatus("unauthenticated");
         return;
+      }
+
+      // A still-valid access token means we can show the app right away from
+      // the stored session and confirm the user in the background.
+      if (stored.user?.id && accessTokenValidFor(stored.tokens.access_token, 60_000) && active) {
+        setSessionState(stored);
+        setStatus("authenticated");
       }
 
       try {

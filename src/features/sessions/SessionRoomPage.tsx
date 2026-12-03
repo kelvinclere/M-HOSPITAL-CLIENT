@@ -5,7 +5,6 @@ import NextLink from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowBack, CallEnd, CheckCircleOutline, LockOutlined, ScheduleOutlined, VideocamOutlined } from "@mui/icons-material";
 import { Alert, Box, Button, CircularProgress, Paper, Stack, Typography } from "@mui/material";
-import { AppProviders } from "@/src/components/AppShell";
 import { BrandLogo } from "@/src/components/BrandLogo";
 import { IconBadge, LoadingState } from "@/src/components/ui-kit";
 import { useAuth } from "@/src/features/auth/AuthContext";
@@ -405,8 +404,6 @@ function SessionRoom() {
 
 export function SessionRoomPage() {
   return (
-    <AppProviders>
       <SessionRoom />
-    </AppProviders>
   );
 }

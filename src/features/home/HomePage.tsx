@@ -1,6 +1,6 @@
 "use client";
 
-import { AppProviders, SiteFrame } from "@/src/components/AppShell";
+import { SiteFrame } from "@/src/components/AppShell";
 import { useAuth } from "@/src/features/auth/AuthContext";
 import { AdminDashboard } from "@/src/features/dashboard/AdminDashboard";
 import { ClientDashboard } from "@/src/features/dashboard/ClientDashboard";
@@ -30,10 +30,8 @@ function HomePageContent() {
 
 export function HomePage() {
   return (
-    <AppProviders>
       <SiteFrame>
         <HomePageContent />
       </SiteFrame>
-    </AppProviders>
   );
 }

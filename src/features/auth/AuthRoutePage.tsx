@@ -2,7 +2,6 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { AppProviders } from "@/src/components/AppShell";
 import { LoadingState } from "@/src/components/ui-kit";
 import { AuthPanel } from "@/src/features/auth/AuthPanel";
 import { useAuth } from "@/src/features/auth/AuthContext";
@@ -34,8 +33,6 @@ function AuthRouteContent({ initialMode }: AuthRoutePageProps) {
 
 export function AuthRoutePage(props: AuthRoutePageProps) {
   return (
-    <AppProviders>
       <AuthRouteContent {...props} />
-    </AppProviders>
   );
 }

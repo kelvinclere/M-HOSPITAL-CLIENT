@@ -141,9 +141,22 @@ export const authApi = {
   },
 };
 
+// The public directory changes rarely; share one request across pages for a short time.
+const PROFESSIONALS_TTL_MS = 30_000;
+let professionalsCache: { at: number; promise: Promise<ProfessionalProfile[]> } | null = null;
+
 export const professionalApi = {
   list() {
-    return request<ProfessionalProfile[]>("/professionals");
+    if (professionalsCache && Date.now() - professionalsCache.at < PROFESSIONALS_TTL_MS) {
+      return professionalsCache.promise;
+    }
+    const promise = request<ProfessionalProfile[]>("/professionals?per_page=100");
+    professionalsCache = { at: Date.now(), promise };
+    // Never cache a failure.
+    promise.catch(() => {
+      if (professionalsCache?.promise === promise) professionalsCache = null;
+    });
+    return promise;
   },
 };
 
