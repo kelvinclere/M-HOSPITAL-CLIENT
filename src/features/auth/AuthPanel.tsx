@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import NextLink from "next/link";
-import { ArrowBack, LockOutlined } from "@mui/icons-material";
-import { Box, Button, Paper, Stack, Typography } from "@mui/material";
+import { ArrowLeft, Lock } from "lucide-react";
 import { BrandLogo } from "@/src/components/BrandLogo";
+import { Button } from "@/src/components/ui/button";
 import { LoginPage } from "@/src/features/auth/loginPage";
 import { RegisterPage } from "@/src/features/auth/registerPage";
-import { tokens } from "@/src/theme/appTheme";
+import { cn } from "@/src/lib/utils";
 
 type AuthPanelProps = {
   initialMode?: "login" | "register";
@@ -28,53 +28,47 @@ export function AuthPanel({ initialMode = "login", onModeChange }: AuthPanelProp
   }
 
   return (
-    <Box sx={{ minHeight: "100dvh", display: "flex", flexDirection: "column", bgcolor: tokens.bg }}>
-      <Stack
-        direction="row"
-        sx={{ width: "100%", maxWidth: 1200, mx: "auto", height: 64, px: { xs: 2, sm: 3, md: 4 }, alignItems: "center", justifyContent: "space-between" }}
-      >
-        <Box component={NextLink} href="/" aria-label="Home" sx={{ display: "flex" }}>
+    <div className="flex min-h-dvh flex-col bg-background">
+      <div className="mx-auto flex h-16 w-full max-w-[1200px] items-center justify-between px-4 sm:px-6 md:px-8">
+        <NextLink href="/" aria-label="Home" className="flex">
           <BrandLogo width={124} priority />
-        </Box>
-        <Button component={NextLink} href="/" color="inherit" startIcon={<ArrowBack fontSize="small" />}>
-          Back to home
+        </NextLink>
+        <Button asChild variant="ghost" className="text-muted-foreground">
+          <NextLink href="/">
+            <ArrowLeft />
+            Back to home
+          </NextLink>
         </Button>
-      </Stack>
+      </div>
 
-      <Box sx={{ flex: 1, display: "flex", alignItems: { sm: "center" }, justifyContent: "center", px: 2, py: { xs: 3, sm: 5 } }}>
-        <Paper
-          variant="outlined"
-          sx={{
-            width: "100%",
-            maxWidth: isLogin ? 420 : 560,
-            p: { xs: 3, sm: 4 },
-            borderRadius: 3.5,
-            boxShadow: "0 1px 3px rgba(16,24,40,0.05), 0 12px 24px -12px rgba(16,24,40,0.08)",
-          }}
+      <div className="flex flex-1 justify-center px-4 py-6 sm:items-center sm:py-10">
+        <div
+          className={cn(
+            "w-full rounded-2xl border bg-card p-6 shadow-[0_1px_3px_rgba(16,24,40,0.05),0_12px_24px_-12px_rgba(16,24,40,0.08)] sm:p-8",
+            isLogin ? "max-w-[420px]" : "max-w-[560px]",
+          )}
         >
-          <Box sx={{ mb: 3 }}>
-            <Typography component="h1" variant="h3">
-              {isLogin ? "Welcome back" : "Create your account"}
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
+          <div className="mb-6">
+            <h1 className="text-2xl font-semibold">{isLogin ? "Welcome back" : "Create your account"}</h1>
+            <p className="mt-1.5 text-sm text-muted-foreground">
               {isLogin
                 ? "Sign in to your secure care workspace."
                 : "Join as a client or a healthcare professional. Your information stays private."}
-            </Typography>
-          </Box>
+            </p>
+          </div>
 
           {isLogin ? (
             <LoginPage onRegisterClick={() => changeMode("register")} />
           ) : (
             <RegisterPage onLoginClick={() => changeMode("login")} />
           )}
-        </Paper>
-      </Box>
+        </div>
+      </div>
 
-      <Stack direction="row" spacing={0.75} sx={{ alignItems: "center", justifyContent: "center", color: "text.secondary", pb: 3 }}>
-        <LockOutlined sx={{ fontSize: 14 }} />
-        <Typography variant="caption">Encrypted and private · © {new Date().getFullYear()} Teladoc</Typography>
-      </Stack>
-    </Box>
+      <p className="flex items-center justify-center gap-1.5 pb-6 text-xs text-muted-foreground">
+        <Lock className="size-3.5" />
+        Encrypted and private · © {new Date().getFullYear()} Teladoc
+      </p>
+    </div>
   );
 }

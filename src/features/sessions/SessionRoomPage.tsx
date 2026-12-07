@@ -3,19 +3,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import NextLink from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowBack, CallEnd, CheckCircleOutline, LockOutlined, ScheduleOutlined, VideocamOutlined } from "@mui/icons-material";
-import { Alert, Box, Button, CircularProgress, Paper, Stack, Typography } from "@mui/material";
+import { ArrowLeft, CircleCheck, Clock, Lock, PhoneOff, Video } from "lucide-react";
 import { BrandLogo } from "@/src/components/BrandLogo";
-import { IconBadge, LoadingState } from "@/src/components/ui-kit";
+import { IconBadge, LoadingState, Notice } from "@/src/components/ui-kit";
+import { Button } from "@/src/components/ui/button";
+import { Spinner } from "@/src/components/ui/spinner";
 import { useAuth } from "@/src/features/auth/AuthContext";
 import { ApiError, appointmentApi, authApi, formatApiError } from "@/src/lib/api";
 import { readStoredSession, writeStoredSession } from "@/src/lib/authStorage";
 import { formatMeetingDuration, sessionJoinState } from "@/src/lib/sessionTiming";
-import { tokens } from "@/src/theme/appTheme";
+import { cn } from "@/src/lib/utils";
 import type { AuthTokens, BackendAppointment } from "@/src/types/auth";
 
 const HEARTBEAT_MS = 30_000;
-const LIVE_BG = "#0C111D";
 
 // Minimal surface of the Jitsi Meet IFrame API that this page uses.
 type JitsiApi = {
@@ -238,142 +238,134 @@ function SessionRoom() {
 
   if (status === "unauthenticated") {
     return (
-      <Stack sx={{ minHeight: "100dvh", alignItems: "center", justifyContent: "center", gap: 2, px: 2, textAlign: "center" }}>
-        <Typography variant="h4">Please sign in to join your session</Typography>
-        <Button variant="contained" component={NextLink} href="/login">Sign in</Button>
-      </Stack>
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-4 px-4 text-center">
+        <h1 className="text-xl font-semibold">Please sign in to join your session</h1>
+        <Button asChild>
+          <NextLink href="/login">Sign in</NextLink>
+        </Button>
+      </div>
     );
   }
 
   const live = phase === "live";
+  const dark = live || phase === "connecting";
 
   return (
-    <Box sx={{ minHeight: "100dvh", display: "flex", flexDirection: "column", bgcolor: live || phase === "connecting" ? LIVE_BG : tokens.bg }}>
+    <div className={cn("flex min-h-dvh flex-col", dark ? "bg-[#0C111D]" : "bg-background")}>
       {/* Top bar */}
-      <Stack
-        direction="row"
-        sx={{
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 2,
-          px: { xs: 2, sm: 3 },
-          height: 60,
-          bgcolor: live ? LIVE_BG : tokens.surface,
-          borderBottom: `1px solid ${live ? "rgba(255,255,255,0.08)" : tokens.border}`,
-          color: live ? "white" : "text.primary",
-        }}
+      <div
+        className={cn(
+          "flex h-[60px] items-center justify-between gap-4 border-b px-4 sm:px-6",
+          live ? "border-white/10 bg-[#0C111D] text-white" : "bg-card",
+        )}
       >
-        <Stack direction="row" spacing={2} sx={{ alignItems: "center", minWidth: 0 }}>
-          <Box sx={{ display: "flex", bgcolor: "white", borderRadius: 1.5, px: live ? 0.75 : 0, py: live ? 0.4 : 0 }}>
+        <div className="flex min-w-0 items-center gap-4">
+          <span className={cn("flex rounded-md bg-white", live && "px-1.5 py-1")}>
             <BrandLogo width={104} />
-          </Box>
-          {live ? (
-            <Typography variant="body2" sx={{ fontWeight: 500, display: { xs: "none", sm: "block" }, color: "rgba(255,255,255,0.8)" }} noWrap>
-              Session with {otherParty}
-            </Typography>
-          ) : null}
-        </Stack>
+          </span>
+          {live ? <p className="hidden truncate text-sm font-medium text-white/80 sm:block">Session with {otherParty}</p> : null}
+        </div>
         {live ? (
-          <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
-            <Stack direction="row" spacing={1} sx={{ alignItems: "center", px: 1.25, py: 0.5, borderRadius: 999, bgcolor: "rgba(255,255,255,0.08)" }}>
-              <Box sx={{ width: 7, height: 7, borderRadius: "50%", bgcolor: "#F04438" }} />
-              <Typography variant="body2" sx={{ fontWeight: 500, fontVariantNumeric: "tabular-nums" }}>{formatClock(elapsedSeconds)}</Typography>
-            </Stack>
-            <Button variant="contained" color="error" size="small" startIcon={<CallEnd />} onClick={() => void leaveSession()}>
+          <div className="flex items-center gap-3">
+            <span className="flex items-center gap-2 rounded-full bg-white/10 px-2.5 py-1 text-sm font-medium tabular-nums">
+              <span className="size-[7px] rounded-full bg-red-500" />
+              {formatClock(elapsedSeconds)}
+            </span>
+            <Button variant="destructive" size="sm" onClick={() => void leaveSession()}>
+              <PhoneOff />
               Leave
             </Button>
-          </Stack>
+          </div>
         ) : (
-          <Button component={NextLink} href={backHref} color="inherit" startIcon={<ArrowBack fontSize="small" />}>
-            Dashboard
+          <Button asChild variant="ghost">
+            <NextLink href={backHref}>
+              <ArrowLeft />
+              Dashboard
+            </NextLink>
           </Button>
         )}
-      </Stack>
+      </div>
 
       {/* Video stays mounted so Jitsi can attach to it while connecting. */}
-      <Box
+      <div
         ref={containerRef}
-        sx={{
-          flex: 1,
-          position: "relative",
-          display: live || phase === "connecting" ? "block" : "none",
-          "& iframe": { position: "absolute", inset: 0, width: "100%", height: "100%", border: 0 },
-        }}
+        className={cn("relative flex-1 [&_iframe]:absolute [&_iframe]:inset-0 [&_iframe]:size-full [&_iframe]:border-0", dark ? "block" : "hidden")}
       />
 
       {phase === "connecting" ? (
-        <Stack sx={{ position: "fixed", inset: 0, top: 60, alignItems: "center", justifyContent: "center", gap: 2, color: "white", pointerEvents: "none" }}>
-          <CircularProgress size={26} sx={{ color: "white" }} />
-          <Typography variant="body2">Connecting to your session…</Typography>
-        </Stack>
+        <div className="pointer-events-none fixed inset-0 top-[60px] flex flex-col items-center justify-center gap-4 text-sm text-white">
+          <Spinner className="size-6" />
+          Connecting to your session…
+        </div>
       ) : null}
 
       {phase === "lobby" || phase === "ended" ? (
-        <Stack sx={{ flex: 1, alignItems: "center", justifyContent: "center", px: 2, py: 4 }}>
-          <Paper variant="outlined" sx={{ width: "100%", maxWidth: 480, p: { xs: 3, sm: 4 }, boxShadow: tokens.shadowSm }}>
+        <div className="flex flex-1 items-center justify-center px-4 py-8">
+          <div className="w-full max-w-[480px] rounded-xl border bg-card p-6 shadow-xs sm:p-8">
             {loadError ? (
-              <Stack spacing={2}>
-                <Alert severity="error">{loadError}</Alert>
-                <Button variant="contained" component={NextLink} href={backHref}>Back to dashboard</Button>
-              </Stack>
+              <div className="flex flex-col gap-4">
+                <Notice severity="error">{loadError}</Notice>
+                <Button asChild>
+                  <NextLink href={backHref}>Back to dashboard</NextLink>
+                </Button>
+              </div>
             ) : appointment ? (
-              <Stack spacing={3}>
-                <Stack spacing={2} sx={{ alignItems: "center", textAlign: "center" }}>
-                  <IconBadge size={48} tone={phase === "ended" ? "success" : "brand"}>
-                    {phase === "ended" ? <CheckCircleOutline /> : <VideocamOutlined />}
+              <div className="flex flex-col gap-6">
+                <div className="flex flex-col items-center gap-4 text-center">
+                  <IconBadge size="xl" tone={phase === "ended" ? "success" : "brand"}>
+                    {phase === "ended" ? <CircleCheck /> : <Video />}
                   </IconBadge>
-                  <Box>
-                    <Typography component="h1" variant="h3">
-                      {phase === "ended" ? "You have left the session" : `Session with ${otherParty}`}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>{formatDateTime(appointment.starts_at)}</Typography>
-                  </Box>
-                </Stack>
+                  <div>
+                    <h1 className="text-2xl font-semibold">{phase === "ended" ? "You have left the session" : `Session with ${otherParty}`}</h1>
+                    <p className="mt-1.5 text-sm text-muted-foreground">{formatDateTime(appointment.starts_at)}</p>
+                  </div>
+                </div>
 
                 {phase === "ended" ? (
-                  <Box sx={{ p: 2, borderRadius: 2, bgcolor: tokens.surfaceMuted, border: `1px solid ${tokens.border}` }}>
-                    <Stack spacing={1}>
+                  <div className="rounded-lg border bg-muted p-4">
+                    <dl className="flex flex-col gap-2 text-sm">
                       {[
                         { label: "Time together", value: recordedDuration ?? "Not connected together" },
                         { label: "You were in the room", value: formatMeetingDuration(yourSeconds) ?? "—" },
                         { label: `${otherParty} was in the room`, value: formatMeetingDuration(theirSeconds) ?? "—" },
                       ].map((row) => (
-                        <Stack key={row.label} direction="row" sx={{ justifyContent: "space-between", gap: 2 }}>
-                          <Typography variant="body2" color="text.secondary">{row.label}</Typography>
-                          <Typography variant="body2" sx={{ fontWeight: 500 }}>{row.value}</Typography>
-                        </Stack>
+                        <div key={row.label} className="flex justify-between gap-4">
+                          <dt className="text-muted-foreground">{row.label}</dt>
+                          <dd className="font-medium">{row.value}</dd>
+                        </div>
                       ))}
-                    </Stack>
-                    <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1.5, pt: 1.5, borderTop: `1px solid ${tokens.border}` }}>
+                    </dl>
+                    <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">
                       {appointment.status === "completed"
                         ? "This session is complete and now appears in your history."
                         : "The session completes once both of you have left the room."}
-                    </Typography>
-                  </Box>
+                    </p>
+                  </div>
                 ) : null}
 
-                {roomError ? <Alert severity="error">{roomError}</Alert> : null}
+                {roomError ? <Notice severity="error">{roomError}</Notice> : null}
 
                 {phase === "lobby" ? (
                   joinState === "open" ? (
-                    <Stack spacing={1.25}>
-                      <Button size="large" variant="contained" fullWidth startIcon={<VideocamOutlined />} onClick={() => void joinSession()}>
+                    <div className="flex flex-col gap-2.5">
+                      <Button size="lg" className="w-full" onClick={() => void joinSession()}>
+                        <Video />
                         Join session
                       </Button>
-                      <Typography variant="caption" color="text.secondary" sx={{ textAlign: "center" }}>
+                      <p className="text-center text-xs text-muted-foreground">
                         Your browser will ask for camera and microphone access. Join and leave times are recorded for both of you.
-                      </Typography>
-                    </Stack>
+                      </p>
+                    </div>
                   ) : joinState === "early" ? (
-                    <Box sx={{ p: 2, borderRadius: 2, bgcolor: tokens.brandSoft, textAlign: "center" }}>
-                      <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "center", color: tokens.brandDark }}>
-                        <ScheduleOutlined fontSize="small" />
-                        <Typography variant="body2" sx={{ fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>Room opens in {formatClock(opensInSeconds)}</Typography>
-                      </Stack>
-                      <Typography variant="caption" color="text.secondary">You can join 10 minutes before the start time. Keep this page open.</Typography>
-                    </Box>
+                    <div className="rounded-lg bg-accent p-4 text-center">
+                      <p className="flex items-center justify-center gap-2 text-sm font-semibold text-accent-foreground tabular-nums">
+                        <Clock className="size-4" />
+                        Room opens in {formatClock(opensInSeconds)}
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">You can join 10 minutes before the start time. Keep this page open.</p>
+                    </div>
                   ) : (
-                    <Alert severity="info">
+                    <Notice severity="info">
                       {appointment.status === "completed"
                         ? "This session has already ended."
                         : appointment.status === "pending_payment"
@@ -381,24 +373,24 @@ function SessionRoom() {
                           : appointment.session_mode === "physical"
                             ? "This is an in-person session."
                             : "This session is no longer available to join."}
-                    </Alert>
+                    </Notice>
                   )
                 ) : (
-                  <Button variant="contained" fullWidth component={NextLink} href={backHref}>
-                    Back to dashboard
+                  <Button asChild className="w-full">
+                    <NextLink href={backHref}>Back to dashboard</NextLink>
                   </Button>
                 )}
 
-                <Stack direction="row" spacing={0.75} sx={{ alignItems: "center", justifyContent: "center", color: "text.secondary" }}>
-                  <LockOutlined sx={{ fontSize: 14 }} />
-                  <Typography variant="caption">Private room for you and {otherParty}</Typography>
-                </Stack>
-              </Stack>
+                <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+                  <Lock className="size-3.5" />
+                  Private room for you and {otherParty}
+                </p>
+              </div>
             ) : null}
-          </Paper>
-        </Stack>
+          </div>
+        </div>
       ) : null}
-    </Box>
+    </div>
   );
 }
 

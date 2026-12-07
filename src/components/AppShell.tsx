@@ -1,40 +1,38 @@
 "use client";
 
-import { useState, type ReactElement, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import NextLink from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  GroupsOutlined,
-  HistoryOutlined,
-  LogoutOutlined,
-  MenuRounded,
-  PersonOutline,
-  PersonSearchOutlined,
-  SelfImprovementOutlined,
-  SpaceDashboardOutlined,
-} from "@mui/icons-material";
-import {
-  Avatar,
-  Box,
-  Button,
-  CssBaseline,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  Drawer,
-  IconButton,
-  Stack,
-  ThemeProvider,
-  Tooltip,
-  Typography,
-} from "@mui/material";
+  History,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Sparkles,
+  UserRound,
+  UserRoundSearch,
+  UsersRound,
+  type LucideIcon,
+} from "lucide-react";
 import { BrandLogo } from "@/src/components/BrandLogo";
 import { LoadingState } from "@/src/components/ui-kit";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/src/components/ui/alert-dialog";
+import { Avatar, AvatarFallback } from "@/src/components/ui/avatar";
+import { Button, buttonVariants } from "@/src/components/ui/button";
+import { Sheet, SheetContent, SheetTitle } from "@/src/components/ui/sheet";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/src/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/src/features/auth/AuthContext";
-import { appTheme, tokens } from "@/src/theme/appTheme";
+import { cn } from "@/src/lib/utils";
 import type { RoleKey } from "@/src/types/platform";
-
-const SIDEBAR_WIDTH = 248;
 
 const roleLabels: Record<RoleKey, string> = {
   client: "Patient",
@@ -43,23 +41,23 @@ const roleLabels: Record<RoleKey, string> = {
   admin: "Administrator",
 };
 
-type NavItem = { label: string; href: string; icon: ReactElement };
+type NavItem = { label: string; href: string; icon: LucideIcon };
 
 function navItemsFor(role: RoleKey): NavItem[] {
-  const items: NavItem[] = [{ label: "Overview", href: "/", icon: <SpaceDashboardOutlined /> }];
+  const items: NavItem[] = [{ label: "Overview", href: "/", icon: LayoutDashboard }];
 
   if (role === "client") {
-    items.push({ label: "Find a professional", href: "/doctors", icon: <PersonSearchOutlined /> });
-    items.push({ label: "Session history", href: "/sessions/completed", icon: <HistoryOutlined /> });
-    items.push({ label: "Wellness check-in", href: "/virtual-care", icon: <SelfImprovementOutlined /> });
+    items.push({ label: "Find a professional", href: "/doctors", icon: UserRoundSearch });
+    items.push({ label: "Session history", href: "/sessions/completed", icon: History });
+    items.push({ label: "Wellness check-in", href: "/virtual-care", icon: Sparkles });
   } else {
     if (role === "professional") {
-      items.push({ label: "Session history", href: "/sessions/completed", icon: <HistoryOutlined /> });
+      items.push({ label: "Session history", href: "/sessions/completed", icon: History });
     }
-    items.push({ label: "Professionals", href: "/doctors", icon: <GroupsOutlined /> });
+    items.push({ label: "Professionals", href: "/doctors", icon: UsersRound });
   }
 
-  items.push({ label: "Profile", href: "/profile", icon: <PersonOutline /> });
+  items.push({ label: "Profile", href: "/profile", icon: UserRound });
   return items;
 }
 
@@ -72,43 +70,32 @@ export function initialsOf(name?: string | null) {
     .join("");
 }
 
-/** Theme + auth for a route. Every page renders inside this once. */
+/** App-wide providers. Rendered once in the root layout. */
 export function AppProviders({ children }: { children: ReactNode }) {
   return (
-    <ThemeProvider theme={appTheme}>
-      <CssBaseline />
+    <TooltipProvider delayDuration={300}>
       <AuthProvider>{children}</AuthProvider>
-    </ThemeProvider>
+    </TooltipProvider>
   );
 }
 
 function SidebarLink({ item, active, onNavigate }: { item: NavItem; active: boolean; onNavigate: () => void }) {
+  const Icon = item.icon;
   return (
-    <Box
-      component={NextLink}
+    <NextLink
       href={item.href}
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
-      sx={{
-        display: "flex",
-        alignItems: "center",
-        gap: 1.5,
-        px: 1.5,
-        py: 1,
-        borderRadius: 2,
-        fontSize: 14,
-        fontWeight: active ? 600 : 500,
-        color: active ? tokens.brandDark : tokens.textSecondary,
-        bgcolor: active ? tokens.brandSoft : "transparent",
-        transition: "background-color 120ms ease, color 120ms ease",
-        "& svg": { fontSize: 20, color: active ? tokens.brand : tokens.textMuted },
-        "&:hover": { bgcolor: active ? tokens.brandSoft : tokens.surfaceMuted, color: active ? tokens.brandDark : tokens.text },
-        "&:focus-visible": { outline: `2px solid ${tokens.brand}`, outlineOffset: -2 },
-      }}
+      className={cn(
+        "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        active
+          ? "bg-accent font-semibold text-accent-foreground"
+          : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground",
+      )}
     >
-      {item.icon}
+      <Icon className={cn("size-[18px]", active ? "text-primary" : "text-slate-400")} />
       {item.label}
-    </Box>
+    </NextLink>
   );
 }
 
@@ -125,117 +112,82 @@ export function AppShell({ children }: { children: ReactNode }) {
   const items = navItemsFor(dashboardRole);
 
   const sidebar = (
-    <Stack sx={{ height: "100%", bgcolor: tokens.surface }}>
-      <Box component={NextLink} href="/" sx={{ display: "flex", alignItems: "center", height: 64, px: 2.5 }}>
+    <div className="flex h-full flex-col bg-card">
+      <NextLink href="/" className="flex h-16 items-center px-5">
         <BrandLogo width={124} priority />
-      </Box>
+      </NextLink>
 
-      <Stack component="nav" aria-label="Main" spacing={0.25} sx={{ px: 1.5, pt: 1 }}>
+      <nav aria-label="Main" className="flex flex-col gap-0.5 px-3 pt-2">
         {items.map((item) => (
           <SidebarLink key={item.href} item={item} active={pathname === item.href} onNavigate={() => setMobileOpen(false)} />
         ))}
-      </Stack>
+      </nav>
 
-      <Box sx={{ mt: "auto", p: 1.5 }}>
-        <Stack
-          direction="row"
-          spacing={1.25}
-          sx={{ alignItems: "center", p: 1.25, borderRadius: 2, border: `1px solid ${tokens.border}` }}
-        >
-          <Avatar sx={{ width: 34, height: 34, fontSize: 13 }}>{initialsOf(user.full_name) || "U"}</Avatar>
-          <Box sx={{ minWidth: 0, flex: 1 }}>
-            <Typography variant="body2" sx={{ fontWeight: 600, lineHeight: 1.3 }} noWrap>
-              {user.full_name}
-            </Typography>
-            <Typography variant="caption" color="text.secondary" noWrap sx={{ display: "block" }}>
-              {roleLabels[dashboardRole]}
-            </Typography>
-          </Box>
-          <Tooltip title="Log out">
-            <IconButton size="small" aria-label="Log out" onClick={() => setConfirmLogout(true)}>
-              <LogoutOutlined fontSize="small" />
-            </IconButton>
+      <div className="mt-auto p-3">
+        <div className="flex items-center gap-2.5 rounded-lg border p-2.5">
+          <Avatar className="size-8">
+            <AvatarFallback className="bg-accent text-xs font-semibold text-accent-foreground">
+              {initialsOf(user.full_name) || "U"}
+            </AvatarFallback>
+          </Avatar>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm font-semibold leading-tight">{user.full_name}</div>
+            <div className="truncate text-xs text-muted-foreground">{roleLabels[dashboardRole]}</div>
+          </div>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button variant="ghost" size="icon-sm" aria-label="Log out" onClick={() => setConfirmLogout(true)}>
+                <LogOut />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Log out</TooltipContent>
           </Tooltip>
-        </Stack>
-      </Box>
-    </Stack>
+        </div>
+      </div>
+    </div>
   );
 
   return (
-    <Box sx={{ minHeight: "100dvh", bgcolor: "background.default" }}>
-      <Drawer
-        variant="temporary"
-        open={mobileOpen}
-        onClose={() => setMobileOpen(false)}
-        ModalProps={{ keepMounted: true }}
-        sx={{ display: { xs: "block", md: "none" }, "& .MuiDrawer-paper": { width: SIDEBAR_WIDTH, border: 0 } }}
-      >
-        {sidebar}
-      </Drawer>
-      <Box
-        component="aside"
-        sx={{
-          display: { xs: "none", md: "block" },
-          position: "fixed",
-          inset: "0 auto 0 0",
-          width: SIDEBAR_WIDTH,
-          borderRight: `1px solid ${tokens.border}`,
-          zIndex: 10,
-        }}
-      >
-        {sidebar}
-      </Box>
+    <div className="min-h-dvh bg-background">
+      <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+        <SheetContent side="left" className="w-[248px] gap-0 border-0 p-0 sm:max-w-[248px]">
+          <SheetTitle className="sr-only">Navigation</SheetTitle>
+          {sidebar}
+        </SheetContent>
+      </Sheet>
 
-      <Box sx={{ pl: { md: `${SIDEBAR_WIDTH}px` } }}>
-        <Stack
-          direction="row"
-          spacing={1}
-          sx={{
-            display: { xs: "flex", md: "none" },
-            position: "sticky",
-            top: 0,
-            zIndex: 20,
-            alignItems: "center",
-            height: 56,
-            px: 1,
-            bgcolor: tokens.surface,
-            borderBottom: `1px solid ${tokens.border}`,
-          }}
-        >
-          <IconButton aria-label="Open navigation" onClick={() => setMobileOpen(true)}>
-            <MenuRounded />
-          </IconButton>
-          <Box component={NextLink} href="/" sx={{ display: "flex" }}>
+      <aside className="fixed inset-y-0 left-0 z-10 hidden w-[248px] border-r md:block">{sidebar}</aside>
+
+      <div className="md:pl-[248px]">
+        <div className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b bg-card px-2 md:hidden">
+          <Button variant="ghost" size="icon" aria-label="Open navigation" onClick={() => setMobileOpen(true)}>
+            <Menu className="size-5" />
+          </Button>
+          <NextLink href="/" className="flex">
             <BrandLogo width={104} />
-          </Box>
-        </Stack>
-        <Box component="main">{children}</Box>
-      </Box>
+          </NextLink>
+        </div>
+        <main>{children}</main>
+      </div>
 
-      <Dialog open={confirmLogout} onClose={() => setConfirmLogout(false)} fullWidth maxWidth="xs">
-        <DialogContent sx={{ pt: 3 }}>
-          <Typography variant="h5">Log out?</Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
-            You will need to sign in again to access your workspace.
-          </Typography>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5 }}>
-          <Button variant="outlined" color="inherit" onClick={() => setConfirmLogout(false)}>
-            Cancel
-          </Button>
-          <Button
-            variant="contained"
-            color="error"
-            onClick={() => {
-              setConfirmLogout(false);
-              void logout().then(() => router.push("/"));
-            }}
-          >
-            Log out
-          </Button>
-        </DialogActions>
-      </Dialog>
-    </Box>
+      <AlertDialog open={confirmLogout} onOpenChange={setConfirmLogout}>
+        <AlertDialogContent className="sm:max-w-sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Log out?</AlertDialogTitle>
+            <AlertDialogDescription>You will need to sign in again to access your workspace.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className={buttonVariants({ variant: "destructive" })}
+              onClick={() => void logout().then(() => router.push("/"))}
+            >
+              Log out
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
   );
 }
 
@@ -247,44 +199,29 @@ export function PublicHeader() {
   ];
 
   return (
-    <Box
-      component="header"
-      sx={{
-        position: "sticky",
-        top: 0,
-        zIndex: 20,
-        bgcolor: "rgba(255,255,255,0.9)",
-        backdropFilter: "saturate(180%) blur(12px)",
-        borderBottom: `1px solid ${tokens.border}`,
-      }}
-    >
-      <Stack
-        direction="row"
-        spacing={2}
-        sx={{ maxWidth: 1200, mx: "auto", height: 64, px: { xs: 2, sm: 3, md: 4 }, alignItems: "center" }}
-      >
-        <Box component={NextLink} href="/" aria-label="Home" sx={{ display: "flex" }}>
+    <header className="sticky top-0 z-20 border-b bg-white/90 backdrop-blur-md backdrop-saturate-150">
+      <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-4 px-4 sm:px-6 md:px-8">
+        <NextLink href="/" aria-label="Home" className="flex">
           <BrandLogo width={124} priority />
-        </Box>
-        <Box sx={{ flex: 1 }} />
-        <Stack direction="row" spacing={0.5} sx={{ display: { xs: "none", md: "flex" } }}>
+        </NextLink>
+        <div className="flex-1" />
+        <nav className="hidden items-center gap-1 md:flex">
           {links.map((link) => (
             <Button
               key={link.href}
-              component={NextLink}
-              href={link.href}
-              color="inherit"
-              sx={{ fontWeight: 500, color: pathname === link.href ? "text.primary" : "text.secondary" }}
+              asChild
+              variant="ghost"
+              className={cn(pathname === link.href ? "text-foreground" : "text-muted-foreground")}
             >
-              {link.label}
+              <NextLink href={link.href}>{link.label}</NextLink>
             </Button>
           ))}
-        </Stack>
-        <Button component={NextLink} href="/login" variant="contained">
-          Sign in
+        </nav>
+        <Button asChild>
+          <NextLink href="/login">Sign in</NextLink>
         </Button>
-      </Stack>
-    </Box>
+      </div>
+    </header>
   );
 }
 
@@ -299,9 +236,9 @@ export function SiteFrame({ children }: { children: ReactNode }) {
   if (status === "authenticated" && dashboardRole) return <AppShell>{children}</AppShell>;
 
   return (
-    <Box sx={{ minHeight: "100dvh", bgcolor: "background.default" }}>
+    <div className="min-h-dvh bg-background">
       <PublicHeader />
-      <Box component="main">{children}</Box>
-    </Box>
+      <main>{children}</main>
+    </div>
   );
 }

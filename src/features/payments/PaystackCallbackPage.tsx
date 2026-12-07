@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CheckCircleOutline, ErrorOutline, LockOutlined } from "@mui/icons-material";
-import { Box, Button, CircularProgress, Paper, Stack, Typography } from "@mui/material";
+import { CircleAlert, CircleCheck, Lock } from "lucide-react";
 import { BrandLogo } from "@/src/components/BrandLogo";
 import { IconBadge } from "@/src/components/ui-kit";
+import { Button } from "@/src/components/ui/button";
+import { Spinner } from "@/src/components/ui/spinner";
 import { useAuth } from "@/src/features/auth/AuthContext";
 import { formatApiError, paymentApi } from "@/src/lib/api";
-import { tokens } from "@/src/theme/appTheme";
 
 type VerificationState = "verifying" | "success" | "error";
 
@@ -46,46 +46,38 @@ function CallbackContent() {
   const failed = verificationState === "error";
 
   return (
-    <Box component="main" sx={{ minHeight: "100dvh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", px: 2, py: 6, bgcolor: tokens.bg }}>
-      <Box sx={{ mb: 3 }}>
+    <main className="flex min-h-dvh flex-col items-center justify-center bg-background px-4 py-12">
+      <div className="mb-6">
         <BrandLogo width={124} priority />
-      </Box>
-      <Paper variant="outlined" sx={{ width: "100%", maxWidth: 440, p: { xs: 3, sm: 4 }, boxShadow: tokens.shadowSm }}>
-        <Stack spacing={2.5} sx={{ alignItems: "center", textAlign: "center" }}>
-          {success ? (
-            <IconBadge tone="success" size={48}><CheckCircleOutline /></IconBadge>
-          ) : failed ? (
-            <IconBadge tone="danger" size={48}><ErrorOutline /></IconBadge>
-          ) : (
-            <Box sx={{ height: 48, display: "grid", placeItems: "center" }}>
-              <CircularProgress size={28} />
-            </Box>
-          )}
-          <Box>
-            <Typography component="h1" variant="h3">
-              {success ? "Payment confirmed" : failed ? "Payment needs attention" : "Verifying payment"}
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-              {message}
-            </Typography>
-          </Box>
-          {reference ? (
-            <Typography variant="caption" sx={{ px: 1.25, py: 0.5, borderRadius: 1.5, bgcolor: tokens.surfaceMuted, border: `1px solid ${tokens.border}`, fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", color: "text.secondary", overflowWrap: "anywhere" }}>
-              Ref: {reference}
-            </Typography>
-          ) : null}
-          <Button fullWidth variant="contained" size="large" onClick={() => router.push("/")} disabled={!success && !failed}>
-            {success ? "Return to dashboard" : failed ? "Return and try again" : "Please wait…"}
-          </Button>
-          <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start", textAlign: "left" }}>
-            <LockOutlined sx={{ fontSize: 15, color: tokens.textMuted, mt: 0.2 }} />
-            <Typography variant="caption" color="text.secondary">
-              Your request is only marked paid after we confirm the reference, amount, currency, and status with Paystack.
-            </Typography>
-          </Stack>
-        </Stack>
-      </Paper>
-    </Box>
+      </div>
+      <div className="flex w-full max-w-[440px] flex-col items-center gap-5 rounded-xl border bg-card p-6 text-center shadow-xs sm:p-8">
+        {success ? (
+          <IconBadge tone="success" size="xl"><CircleCheck /></IconBadge>
+        ) : failed ? (
+          <IconBadge tone="danger" size="xl"><CircleAlert /></IconBadge>
+        ) : (
+          <div className="grid h-12 place-items-center">
+            <Spinner className="size-7 text-primary" />
+          </div>
+        )}
+        <div>
+          <h1 className="text-2xl font-semibold">
+            {success ? "Payment confirmed" : failed ? "Payment needs attention" : "Verifying payment"}
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">{message}</p>
+        </div>
+        {reference ? (
+          <code className="rounded-md border bg-muted px-2.5 py-1 font-mono text-xs break-all text-muted-foreground">Ref: {reference}</code>
+        ) : null}
+        <Button size="lg" className="w-full" onClick={() => router.push("/")} disabled={!success && !failed}>
+          {success ? "Return to dashboard" : failed ? "Return and try again" : "Please wait…"}
+        </Button>
+        <p className="flex items-start gap-2 text-left text-xs text-muted-foreground">
+          <Lock className="mt-0.5 size-3.5 shrink-0 text-slate-400" />
+          Your request is only marked paid after we confirm the reference, amount, currency, and status with Paystack.
+        </p>
+      </div>
+    </main>
   );
 }
 

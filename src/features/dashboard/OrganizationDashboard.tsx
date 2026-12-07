@@ -1,7 +1,6 @@
 "use client";
 
-import { CheckCircleOutline, GroupsOutlined, ManageAccountsOutlined, WorkspacesOutlined } from "@mui/icons-material";
-import { Box, Grid, Stack, Typography } from "@mui/material";
+import { Building2, CircleCheck, UserCog, UsersRound } from "lucide-react";
 import { EmptyState, PageContainer, PageHeader, Panel, RowList, StatCard, StatusPill } from "@/src/components/ui-kit";
 import {
   ProgressMetric,
@@ -18,21 +17,21 @@ import type { WorkspaceItem } from "@/src/types/platform";
 
 function TeamActivityPanel() {
   return (
-    <Panel title="Team appointment activity" description="Care activity across your organization, without private clinical notes." sx={{ height: "100%" }}>
+    <Panel title="Team appointment activity" description="Care activity across your organization, without private clinical notes.">
       {appointments.length === 0 ? (
         <EmptyState compact title="No appointments to show" />
       ) : (
         <RowList>
           {appointments.map((appointment) => (
-            <Stack key={appointment.id} direction="row" spacing={2} sx={{ justifyContent: "space-between", alignItems: "flex-start" }}>
-              <Box sx={{ minWidth: 0 }}>
-                <Typography variant="body2" sx={{ fontWeight: 600 }}>{appointment.patient}</Typography>
-                <Typography variant="body2" color="text.secondary">
+            <div key={appointment.id} className="flex items-start justify-between gap-4">
+              <div className="min-w-0 text-sm">
+                <p className="font-semibold">{appointment.patient}</p>
+                <p className="text-muted-foreground">
                   {appointment.professional} · {appointment.mode} · {appointment.time}
-                </Typography>
-              </Box>
+                </p>
+              </div>
               <StatusPill tone={statusTone(appointment.status)} label={appointment.status} />
-            </Stack>
+            </div>
           ))}
         </RowList>
       )}
@@ -66,56 +65,36 @@ export function OrganizationDashboard({ user, accessToken }: { user: AuthUser; a
         actions={<StatusPill tone={user.status === "active" ? "success" : "neutral"} label={formatRole(user.status)} />}
       />
 
-      <Grid container spacing={2}>
-        <Grid size={{ xs: 6, lg: 3 }}>
-          <StatCard icon={<WorkspacesOutlined />} label="Workspaces" value={organizationCount} hint="Organizations you manage" />
-        </Grid>
-        <Grid size={{ xs: 6, lg: 3 }}>
-          <StatCard icon={<CheckCircleOutline />} label="Active workspaces" value={activeOrganizationCount} hint="In good standing" />
-        </Grid>
-        <Grid size={{ xs: 6, lg: 3 }}>
-          <StatCard icon={<GroupsOutlined />} label="Team members" value={memberCount} hint="People with access" />
-        </Grid>
-        <Grid size={{ xs: 6, lg: 3 }}>
-          <StatCard icon={<ManageAccountsOutlined />} label="Managers" value={managerCount} hint="Can coordinate access" />
-        </Grid>
-      </Grid>
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard icon={<Building2 />} label="Workspaces" value={organizationCount} hint="Organizations you manage" />
+        <StatCard icon={<CircleCheck />} label="Active workspaces" value={activeOrganizationCount} hint="In good standing" />
+        <StatCard icon={<UsersRound />} label="Team members" value={memberCount} hint="People with access" />
+        <StatCard icon={<UserCog />} label="Managers" value={managerCount} hint="Can coordinate access" />
+      </div>
 
       <Panel title="Workspace overview" description="A privacy-safe summary of access and administration.">
-        <Grid container spacing={3}>
-          <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
-            <ProgressMetric
-              label="Workspace health"
-              value={organizationCount > 0 ? `${activeOrganizationCount}/${organizationCount}` : "Not set"}
-              helper="Active organizations in your account."
-              progress={organizationCount > 0 ? Math.round((activeOrganizationCount / organizationCount) * 100) : 0}
-            />
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
-            <ProgressMetric label="Member access" value={memberCount.toString()} helper="People connected to your workspaces." progress={Math.min(memberCount * 5, 100)} />
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
-            <ProgressMetric label="Manager coverage" value={`${managerCoverage}%`} helper="Share of access held by managers." progress={managerCoverage} />
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
-            <ProgressMetric
-              label="Account security"
-              value={user.email_verified ? "Verified" : "Pending"}
-              helper="Administrator identity status."
-              progress={user.email_verified ? 100 : 35}
-            />
-          </Grid>
-        </Grid>
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <ProgressMetric
+            label="Workspace health"
+            value={organizationCount > 0 ? `${activeOrganizationCount}/${organizationCount}` : "Not set"}
+            helper="Active organizations in your account."
+            progress={organizationCount > 0 ? Math.round((activeOrganizationCount / organizationCount) * 100) : 0}
+          />
+          <ProgressMetric label="Member access" value={memberCount.toString()} helper="People connected to your workspaces." progress={Math.min(memberCount * 5, 100)} />
+          <ProgressMetric label="Manager coverage" value={`${managerCoverage}%`} helper="Share of access held by managers." progress={managerCoverage} />
+          <ProgressMetric
+            label="Account security"
+            value={user.email_verified ? "Verified" : "Pending"}
+            helper="Administrator identity status."
+            progress={user.email_verified ? 100 : 35}
+          />
+        </div>
       </Panel>
 
-      <Grid id="organization-work" container spacing={2} sx={{ scrollMarginTop: 88 }}>
-        <Grid size={{ xs: 12, lg: 6 }}>
-          <WorkspaceList title="Organizations" description="Invite or remove staff members and assign roles." items={organizationItems} />
-        </Grid>
-        <Grid size={{ xs: 12, lg: 6 }}>
-          <TeamActivityPanel />
-        </Grid>
-      </Grid>
+      <div id="organization-work" className="grid scroll-mt-24 gap-4 lg:grid-cols-2">
+        <WorkspaceList title="Organizations" description="Invite or remove staff members and assign roles." items={organizationItems} />
+        <TeamActivityPanel />
+      </div>
     </PageContainer>
   );
 }

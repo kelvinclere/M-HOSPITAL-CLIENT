@@ -2,35 +2,16 @@
 
 import { useEffect, useState } from "react";
 import NextLink from "next/link";
-import {
-  CalendarMonthOutlined,
-  CheckCircleOutline,
-  EventAvailableOutlined,
-  HourglassEmptyOutlined,
-  LocationOnOutlined,
-  LockOutlined,
-  PaymentsOutlined,
-  ScheduleOutlined,
-  VideocamOutlined,
-} from "@mui/icons-material";
-import {
-  Alert,
-  Avatar,
-  Box,
-  Button,
-  Dialog,
-  DialogContent,
-  Grid,
-  LinearProgress,
-  Stack,
-  Tab,
-  Tabs,
-  TextField,
-  Typography,
-} from "@mui/material";
+import { CalendarCheck, CalendarDays, CircleCheck, Clock, Hourglass, Lock, MapPin, Video, Wallet } from "lucide-react";
 import { ProfessionalCard } from "@/src/components/ProfessionalCard";
 import { SessionRatingDialog } from "@/src/components/SessionRatingDialog";
-import { EmptyState, LoadingState, PageContainer, PageHeader, Panel, RowList, StatCard, StatusPill } from "@/src/components/ui-kit";
+import { EmptyState, FormField, LoadingState, Notice, PageContainer, PageHeader, Panel, RowList, StatCard, StatusPill } from "@/src/components/ui-kit";
+import { Avatar, AvatarFallback } from "@/src/components/ui/avatar";
+import { Button } from "@/src/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/src/components/ui/dialog";
+import { Input } from "@/src/components/ui/input";
+import { Progress } from "@/src/components/ui/progress";
+import { Tabs, TabsList, TabsTrigger } from "@/src/components/ui/tabs";
 import {
   DateTile,
   appointmentDateParts,
@@ -46,7 +27,6 @@ import {
 } from "@/src/features/dashboard/shared";
 import { appointmentApi, formatApiError, paymentApi, professionalApi, reviewApi } from "@/src/lib/api";
 import { formatMeetingDuration, MIN_BOOKING_NOTICE_MS, sessionJoinState, sessionRoomHref, toLocalInputValue } from "@/src/lib/sessionTiming";
-import { tokens } from "@/src/theme/appTheme";
 import type { AuthUser, BackendAppointment } from "@/src/types/auth";
 import type { Professional } from "@/src/types/platform";
 
@@ -67,55 +47,50 @@ function AppointmentRow({ appointment, now, onPay }: { appointment: BackendAppoi
   const duration = formatMeetingDuration(appointment.meeting?.duration_seconds);
 
   return (
-    <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
+    <div className="flex items-center gap-4">
       <DateTile value={appointment.starts_at} />
 
-      <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>
-          {appointment.professional.name}
-        </Typography>
-        <Typography variant="body2" color="text.secondary" noWrap>
-          <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>{appointmentSpecialty(appointment)} · </Box>
+      <div className="min-w-0 flex-1 text-sm">
+        <p className="truncate font-semibold">{appointment.professional.name}</p>
+        <p className="truncate text-muted-foreground">
+          <span className="hidden sm:inline">{appointmentSpecialty(appointment)} · </span>
           {parts ? `${parts.weekday.slice(0, 3)} ${parts.time}` : "Time to be agreed"} · {mode}
-        </Typography>
-        {duration ? (
-          <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
-            Session lasted {duration}
-          </Typography>
-        ) : null}
+        </p>
+        {duration ? <p className="text-xs text-muted-foreground">Session lasted {duration}</p> : null}
         {appointment.status === "declined" && appointment.cancellation_reason ? (
-          <Typography variant="caption" color="text.secondary" sx={{ display: "block" }} noWrap>
-            Reason: {appointment.cancellation_reason}
-          </Typography>
+          <p className="truncate text-xs text-muted-foreground">Reason: {appointment.cancellation_reason}</p>
         ) : null}
-      </Box>
+      </div>
 
-      <Box sx={{ display: { xs: "none", sm: "block" } }}>
+      <div className="hidden sm:block">
         <StatusPill tone={status.tone} label={status.label} />
-      </Box>
+      </div>
 
-      <Box sx={{ width: { xs: "auto", sm: 104 }, display: "flex", justifyContent: "flex-end", flexShrink: 0 }}>
+      <div className="flex shrink-0 justify-end sm:w-[104px]">
         {needsPayment(appointment) ? (
-          <Button size="small" variant="contained" onClick={() => onPay(appointment)}>
+          <Button size="sm" onClick={() => onPay(appointment)}>
             Pay now
           </Button>
         ) : joinState === "open" ? (
-          <Button size="small" variant="contained" startIcon={<VideocamOutlined />} component={NextLink} href={sessionRoomHref(appointment.id)}>
-            Join
+          <Button size="sm" asChild>
+            <NextLink href={sessionRoomHref(appointment.id)}>
+              <Video />
+              Join
+            </NextLink>
           </Button>
         ) : joinState === "early" ? (
-          <Typography variant="caption" color="text.secondary" sx={{ textAlign: "right", lineHeight: 1.35 }}>
+          <span className="text-right text-xs leading-snug text-muted-foreground">
             Opens 10 min
             <br />
             before start
-          </Typography>
+          </span>
         ) : (
-          <Box sx={{ display: { xs: "block", sm: "none" } }}>
+          <div className="sm:hidden">
             <StatusPill tone={status.tone} label={status.label} />
-          </Box>
+          </div>
         )}
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 }
 
@@ -349,10 +324,11 @@ export function ClientDashboard({ user, accessToken }: { user: AuthUser; accessT
         }
         actions={
           <>
-            <Button variant="outlined" component={NextLink} href="/virtual-care">
-              Wellness check-in
+            <Button variant="outline" asChild>
+              <NextLink href="/virtual-care">Wellness check-in</NextLink>
             </Button>
-            <Button variant="contained" startIcon={<CalendarMonthOutlined />} onClick={() => scrollToSection("care-professionals")}>
+            <Button onClick={() => scrollToSection("care-professionals")}>
+              <CalendarDays />
               Book a session
             </Button>
           </>
@@ -360,227 +336,177 @@ export function ClientDashboard({ user, accessToken }: { user: AuthUser; accessT
       />
 
       {requestMessage ? (
-        <Alert severity={requestMessage.startsWith("Request ") ? "success" : "error"} onClose={() => setRequestMessage(null)}>
+        <Notice severity={requestMessage.startsWith("Request ") ? "success" : "error"} onDismiss={() => setRequestMessage(null)}>
           {requestMessage}
-        </Alert>
+        </Notice>
       ) : null}
 
       {unpaidRecords.length > 0 ? (
-        <Alert
-          severity="warning"
-          icon={<PaymentsOutlined fontSize="inherit" />}
-          action={
-            <Stack direction="row" spacing={1} sx={{ alignItems: "center", pr: 0.5 }}>
-              {unpaidRecords.length > 1 ? (
-                <Button size="small" color="inherit" onClick={() => openAppointmentTab("pending")}>
-                  View all
-                </Button>
-              ) : null}
-              <Button size="small" variant="contained" onClick={() => openPayment(unpaidRecords[0])}>
-                Pay {formatFee(unpaidRecords[0].fee_cents, unpaidRecords[0].currency)}
+        <div role="status" className="flex flex-col gap-3 rounded-lg border border-amber-200 bg-warning-soft px-4 py-3 text-amber-900 sm:flex-row sm:items-center">
+          <Wallet className="hidden size-5 shrink-0 text-warning sm:block" />
+          <div className="flex-1 text-sm">
+            <p className="font-semibold">
+              {unpaidRecords.length === 1 ? "1 session request is waiting for payment" : `${unpaidRecords.length} session requests are waiting for payment`}
+            </p>
+            <p>Doctors can accept your request once it is paid.</p>
+          </div>
+          <div className="flex items-center gap-2">
+            {unpaidRecords.length > 1 ? (
+              <Button size="sm" variant="ghost" className="hover:bg-amber-100" onClick={() => openAppointmentTab("pending")}>
+                View all
               </Button>
-            </Stack>
-          }
-          sx={{ alignItems: "center" }}
-        >
-          <Typography variant="body2" sx={{ fontWeight: 600 }}>
-            {unpaidRecords.length === 1 ? "1 session request is waiting for payment" : `${unpaidRecords.length} session requests are waiting for payment`}
-          </Typography>
-          <Typography variant="body2">Doctors can accept your request once it is paid.</Typography>
-        </Alert>
+            ) : null}
+            <Button size="sm" onClick={() => openPayment(unpaidRecords[0])}>
+              Pay {formatFee(unpaidRecords[0].fee_cents, unpaidRecords[0].currency)}
+            </Button>
+          </div>
+        </div>
       ) : null}
 
-      <Grid container spacing={2}>
-        <Grid size={{ xs: 6, lg: 3 }}>
-          <StatCard icon={<EventAvailableOutlined />} label="Scheduled" value={scheduledRecords.length} hint="Confirmed sessions" onClick={() => openAppointmentTab("scheduled")} />
-        </Grid>
-        <Grid size={{ xs: 6, lg: 3 }}>
-          <StatCard icon={<PaymentsOutlined />} label="Payment due" value={unpaidRecords.length} hint="Requests to pay for" onClick={() => openAppointmentTab("pending")} />
-        </Grid>
-        <Grid size={{ xs: 6, lg: 3 }}>
-          <StatCard icon={<HourglassEmptyOutlined />} label="Awaiting doctor" value={awaitingDoctorCount} hint="Paid, pending acceptance" onClick={() => openAppointmentTab("pending")} />
-        </Grid>
-        <Grid size={{ xs: 6, lg: 3 }}>
-          <StatCard icon={<CheckCircleOutline />} label="Completed" value={completedAppointmentCount} hint="Sessions attended" onClick={() => openAppointmentTab("history")} />
-        </Grid>
-      </Grid>
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard icon={<CalendarCheck />} label="Scheduled" value={scheduledRecords.length} hint="Confirmed sessions" onClick={() => openAppointmentTab("scheduled")} />
+        <StatCard icon={<Wallet />} label="Payment due" value={unpaidRecords.length} hint="Requests to pay for" onClick={() => openAppointmentTab("pending")} />
+        <StatCard icon={<Hourglass />} label="Awaiting doctor" value={awaitingDoctorCount} hint="Paid, pending acceptance" onClick={() => openAppointmentTab("pending")} />
+        <StatCard icon={<CircleCheck />} label="Completed" value={completedAppointmentCount} hint="Sessions attended" onClick={() => openAppointmentTab("history")} />
+      </div>
 
-      <Grid container spacing={2}>
-        <Grid size={{ xs: 12, lg: 8 }}>
-          <Panel
-            title="Next session"
-            action={nextAppointmentStatus ? <StatusPill tone={nextAppointmentStatus.tone} label={nextAppointmentStatus.label} /> : undefined}
-            sx={{ height: "100%" }}
-          >
-            {appointmentLoadStatus === "loading" ? (
-              <LoadingState label="Checking your care schedule…" />
-            ) : nextAppointment ? (
-              <Stack spacing={2.5}>
-                <Stack direction="row" spacing={2.5} sx={{ alignItems: "center" }}>
-                  <DateTile value={nextAppointment.starts_at} size="lg" />
-                  <Box sx={{ minWidth: 0 }}>
-                    <Typography variant="h4">{nextAppointment.professional.name}</Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      {appointmentSpecialty(nextAppointment)}
-                    </Typography>
-                    <Stack direction={{ xs: "column", sm: "row" }} spacing={{ xs: 0.5, sm: 2.5 }} sx={{ mt: 1.25, color: "text.secondary" }}>
-                      <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
-                        <ScheduleOutlined sx={{ fontSize: 17, color: tokens.textMuted }} />
-                        <Typography variant="body2">
-                          {nextAppointmentParts ? `${nextAppointmentParts.full} · ${nextAppointmentParts.time}` : "Time to be agreed"}
-                        </Typography>
-                      </Stack>
-                      <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
-                        {nextAppointment.session_mode === "physical" ? (
-                          <LocationOnOutlined sx={{ fontSize: 17, color: tokens.textMuted }} />
-                        ) : (
-                          <VideocamOutlined sx={{ fontSize: 17, color: tokens.textMuted }} />
-                        )}
-                        <Typography variant="body2">
-                          {nextAppointment.session_mode === "physical" ? nextAppointment.location || "In-person session" : "Virtual session"}
-                        </Typography>
-                      </Stack>
-                    </Stack>
-                  </Box>
-                </Stack>
-
-                <Stack
-                  direction={{ xs: "column", sm: "row" }}
-                  spacing={1.5}
-                  sx={{ pt: 2, borderTop: `1px solid ${tokens.border}`, alignItems: { sm: "center" }, justifyContent: "space-between" }}
-                >
-                  {needsPayment(nextAppointment) ? (
-                    <Button variant="contained" onClick={() => openPayment(nextAppointment)} sx={{ alignSelf: "flex-start" }}>
-                      Pay to confirm
-                    </Button>
-                  ) : nextAppointmentJoinState === "open" ? (
-                    <Button
-                      variant="contained"
-                      startIcon={<VideocamOutlined />}
-                      component={NextLink}
-                      href={sessionRoomHref(nextAppointment.id)}
-                      sx={{ alignSelf: "flex-start" }}
-                    >
-                      Join session
-                    </Button>
-                  ) : (
-                    <Typography variant="body2" color="text.secondary">
-                      {nextAppointment.status === "pending_payment"
-                        ? "Waiting for the doctor to accept."
-                        : nextAppointment.session_mode === "physical"
-                          ? "Please arrive a few minutes early."
-                          : "You can join here 10 minutes before the session starts."}
-                    </Typography>
-                  )}
-                  <Button
-                    color="inherit"
-                    onClick={() => openAppointmentTab(nextAppointment.status === "pending_payment" ? "pending" : "scheduled")}
-                    sx={{ alignSelf: "flex-start" }}
-                  >
-                    All appointments
-                  </Button>
-                </Stack>
-              </Stack>
-            ) : (
-              <EmptyState
-                compact
-                icon={<CalendarMonthOutlined />}
-                title="No upcoming sessions"
-                description="When you are ready, choose a verified professional and request a time that suits you."
-                action={
-                  <Button variant="outlined" onClick={() => scrollToSection("care-professionals")}>
-                    Find a professional
-                  </Button>
-                }
-              />
-            )}
-          </Panel>
-        </Grid>
-
-        <Grid size={{ xs: 12, lg: 4 }}>
-          <Panel title="Your profile" sx={{ height: "100%" }}>
-            <Stack spacing={2} sx={{ height: "100%" }}>
-              <Box>
-                <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "baseline" }}>
-                  <Typography variant="body2" color="text.secondary">
-                    {profileCompletion === 100 ? "Complete" : "Profile completion"}
-                  </Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                    {profileCompletion}%
-                  </Typography>
-                </Stack>
-                <LinearProgress variant="determinate" value={profileCompletion} sx={{ mt: 1 }} />
-              </Box>
-
-              {missingProfileItems.length > 0 ? (
-                <Stack spacing={0.75}>
-                  {missingProfileItems.slice(0, 3).map((item) => (
-                    <Stack key={item.label} direction="row" spacing={1.25} sx={{ alignItems: "center" }}>
-                      <Box sx={{ width: 14, height: 14, borderRadius: "50%", border: `1.5px solid ${tokens.borderStrong}`, flexShrink: 0 }} />
-                      <Typography variant="body2" color="text.secondary">
-                        Add {item.label.toLowerCase()}
-                      </Typography>
-                    </Stack>
-                  ))}
-                  {missingProfileItems.length > 3 ? (
-                    <Typography variant="caption" color="text.secondary" sx={{ pl: 3.25 }}>
-                      +{missingProfileItems.length - 3} more
-                    </Typography>
-                  ) : null}
-                </Stack>
-              ) : (
-                <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-                  <CheckCircleOutline sx={{ color: "success.main", fontSize: 18 }} />
-                  <Typography variant="body2" color="text.secondary">
-                    Your providers have what they need.
-                  </Typography>
-                </Stack>
-              )}
-
-              <Button fullWidth variant="outlined" component={NextLink} href="/profile" sx={{ mt: "auto !important" }}>
-                {profileCompletion === 100 ? "View profile" : "Update profile"}
-              </Button>
-              <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
-                <LockOutlined sx={{ color: tokens.textMuted, fontSize: 15, mt: 0.2 }} />
-                <Typography variant="caption" color="text.secondary">
-                  Clinical notes stay private. Only summaries your provider shares appear here.
-                </Typography>
-              </Stack>
-            </Stack>
-          </Panel>
-        </Grid>
-      </Grid>
-
-      <Panel id="appointments" title="Appointments" description="Track, pay for, and join your sessions.">
-        {appointmentLoadStatus === "error" ? <Alert severity="error" sx={{ mb: 2 }}>{appointmentLoadError}</Alert> : null}
-        <Tabs
-          value={appointmentTab}
-          onChange={(_, value: PatientAppointmentTab) => {
-            setAppointmentTab(value);
-            setShowAllAppointments(false);
-          }}
-          variant="scrollable"
-          allowScrollButtonsMobile
-          sx={{ borderBottom: `1px solid ${tokens.border}`, mb: 2, mt: -1 }}
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Panel
+          title="Next session"
+          action={nextAppointmentStatus ? <StatusPill tone={nextAppointmentStatus.tone} label={nextAppointmentStatus.label} /> : undefined}
+          className="h-full lg:col-span-2"
         >
-          {([
-            { value: "scheduled", label: "Scheduled", count: scheduledRecords.length },
-            { value: "pending", label: "Pending", count: pendingRecords.length },
-            { value: "history", label: "History", count: historyRecords.length },
-          ] as const).map((tab) => (
-            <Tab
-              key={tab.value}
-              value={tab.value}
-              label={
-                <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
-                  <span>{tab.label}</span>
-                  <Box component="span" sx={{ px: 0.75, borderRadius: 1, fontSize: 12, fontWeight: 500, bgcolor: "#F2F4F7", color: "text.secondary" }}>
-                    {tab.count}
-                  </Box>
-                </Stack>
+          {appointmentLoadStatus === "loading" ? (
+            <LoadingState label="Checking your care schedule…" />
+          ) : nextAppointment ? (
+            <div className="flex flex-col gap-5">
+              <div className="flex items-center gap-5">
+                <DateTile value={nextAppointment.starts_at} size="lg" />
+                <div className="min-w-0">
+                  <h3 className="text-lg font-semibold">{nextAppointment.professional.name}</h3>
+                  <p className="text-sm text-muted-foreground">{appointmentSpecialty(nextAppointment)}</p>
+                  <div className="mt-2.5 flex flex-col gap-1 text-sm text-muted-foreground sm:flex-row sm:gap-5">
+                    <span className="flex items-center gap-1.5">
+                      <Clock className="size-4 text-slate-400" />
+                      {nextAppointmentParts ? `${nextAppointmentParts.full} · ${nextAppointmentParts.time}` : "Time to be agreed"}
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      {nextAppointment.session_mode === "physical" ? (
+                        <MapPin className="size-4 text-slate-400" />
+                      ) : (
+                        <Video className="size-4 text-slate-400" />
+                      )}
+                      {nextAppointment.session_mode === "physical" ? nextAppointment.location || "In-person session" : "Virtual session"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-col justify-between gap-3 border-t pt-4 sm:flex-row sm:items-center">
+                {needsPayment(nextAppointment) ? (
+                  <Button onClick={() => openPayment(nextAppointment)} className="self-start">
+                    Pay to confirm
+                  </Button>
+                ) : nextAppointmentJoinState === "open" ? (
+                  <Button asChild className="self-start">
+                    <NextLink href={sessionRoomHref(nextAppointment.id)}>
+                      <Video />
+                      Join session
+                    </NextLink>
+                  </Button>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    {nextAppointment.status === "pending_payment"
+                      ? "Waiting for the doctor to accept."
+                      : nextAppointment.session_mode === "physical"
+                        ? "Please arrive a few minutes early."
+                        : "You can join here 10 minutes before the session starts."}
+                  </p>
+                )}
+                <Button
+                  variant="ghost"
+                  className="self-start"
+                  onClick={() => openAppointmentTab(nextAppointment.status === "pending_payment" ? "pending" : "scheduled")}
+                >
+                  All appointments
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <EmptyState
+              compact
+              icon={<CalendarDays />}
+              title="No upcoming sessions"
+              description="When you are ready, choose a verified professional and request a time that suits you."
+              action={
+                <Button variant="outline" onClick={() => scrollToSection("care-professionals")}>
+                  Find a professional
+                </Button>
               }
             />
-          ))}
+          )}
+        </Panel>
+
+        <Panel title="Your profile" className="h-full [&>div:last-child]:flex [&>div:last-child]:flex-1 [&>div:last-child]:flex-col">
+          <div className="flex flex-1 flex-col gap-4">
+            <div>
+              <div className="flex items-baseline justify-between text-sm">
+                <span className="text-muted-foreground">{profileCompletion === 100 ? "Complete" : "Profile completion"}</span>
+                <span className="font-semibold">{profileCompletion}%</span>
+              </div>
+              <Progress value={profileCompletion} className="mt-2 h-1.5 bg-slate-100" />
+            </div>
+
+            {missingProfileItems.length > 0 ? (
+              <div className="flex flex-col gap-1.5 text-sm text-muted-foreground">
+                {missingProfileItems.slice(0, 3).map((item) => (
+                  <span key={item.label} className="flex items-center gap-2.5">
+                    <span className="size-3.5 shrink-0 rounded-full border-[1.5px] border-input" />
+                    Add {item.label.toLowerCase()}
+                  </span>
+                ))}
+                {missingProfileItems.length > 3 ? <span className="pl-6 text-xs">+{missingProfileItems.length - 3} more</span> : null}
+              </div>
+            ) : (
+              <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                <CircleCheck className="size-[18px] text-success" />
+                Your providers have what they need.
+              </p>
+            )}
+
+            <Button variant="outline" asChild className="mt-auto w-full">
+              <NextLink href="/profile">{profileCompletion === 100 ? "View profile" : "Update profile"}</NextLink>
+            </Button>
+            <p className="flex items-start gap-2 text-xs text-muted-foreground">
+              <Lock className="mt-0.5 size-3.5 shrink-0 text-slate-400" />
+              Clinical notes stay private. Only summaries your provider shares appear here.
+            </p>
+          </div>
+        </Panel>
+      </div>
+
+      <Panel id="appointments" title="Appointments" description="Track, pay for, and join your sessions.">
+        {appointmentLoadStatus === "error" ? <Notice severity="error" className="mb-4">{appointmentLoadError}</Notice> : null}
+        <Tabs
+          value={appointmentTab}
+          onValueChange={(value) => {
+            setAppointmentTab(value as PatientAppointmentTab);
+            setShowAllAppointments(false);
+          }}
+          className="mb-4"
+        >
+          <TabsList className="max-w-full overflow-x-auto">
+            {([
+              { value: "scheduled", label: "Scheduled", count: scheduledRecords.length },
+              { value: "pending", label: "Pending", count: pendingRecords.length },
+              { value: "history", label: "History", count: historyRecords.length },
+            ] as const).map((tab) => (
+              <TabsTrigger key={tab.value} value={tab.value} className="gap-1.5 px-3">
+                {tab.label}
+                <span className="rounded-sm bg-muted px-1.5 text-xs font-medium text-muted-foreground tabular-nums">{tab.count}</span>
+              </TabsTrigger>
+            ))}
+          </TabsList>
         </Tabs>
 
         {appointmentLoadStatus === "loading" ? (
@@ -588,7 +514,7 @@ export function ClientDashboard({ user, accessToken }: { user: AuthUser; accessT
         ) : tabRecords.length === 0 ? (
           <EmptyState
             compact
-            icon={<CalendarMonthOutlined />}
+            icon={<CalendarDays />}
             title={appointmentTab === "scheduled" ? "No scheduled sessions" : appointmentTab === "pending" ? "No pending requests" : "No past sessions yet"}
             description={appointmentTab === "history" ? "Completed and cancelled sessions will appear here." : "Book a session with a verified professional to get started."}
           />
@@ -601,178 +527,167 @@ export function ClientDashboard({ user, accessToken }: { user: AuthUser; accessT
         )}
 
         {tabRecords.length > 5 ? (
-          <Box sx={{ textAlign: "center", pt: 1.5 }}>
-            <Button color="inherit" onClick={() => setShowAllAppointments((current) => !current)}>
+          <div className="pt-3 text-center">
+            <Button variant="ghost" onClick={() => setShowAllAppointments((current) => !current)}>
               {showAllAppointments ? "Show fewer" : `Show all ${tabRecords.length}`}
             </Button>
-          </Box>
+          </div>
         ) : null}
       </Panel>
 
-      <Box id="care-professionals" sx={{ scrollMarginTop: 88 }}>
-        <Stack direction="row" spacing={2} sx={{ mb: 2, justifyContent: "space-between", alignItems: "flex-end" }}>
-          <Box>
-            <Typography variant="h5" component="h2">
-              Available professionals
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
+      <section id="care-professionals" className="scroll-mt-24">
+        <div className="mb-4 flex items-end justify-between gap-4">
+          <div>
+            <h2 className="text-base font-semibold">Available professionals</h2>
+            <p className="text-sm text-muted-foreground">
               {doctorLoadStatus === "ready"
                 ? `${availableDoctors.length} verified provider${availableDoctors.length === 1 ? "" : "s"} accepting new clients.`
                 : "Verified providers accepting new clients."}
-            </Typography>
-          </Box>
-          <Button variant="outlined" component={NextLink} href="/doctors" sx={{ flexShrink: 0 }}>
-            Browse all
+            </p>
+          </div>
+          <Button variant="outline" asChild className="shrink-0">
+            <NextLink href="/doctors">Browse all</NextLink>
           </Button>
-        </Stack>
+        </div>
 
         {doctorLoadStatus === "loading" ? <LoadingState label="Loading available professionals…" /> : null}
-        {doctorLoadStatus === "error" ? <Alert severity="error">{doctorLoadError}</Alert> : null}
+        {doctorLoadStatus === "error" ? <Notice severity="error">{doctorLoadError}</Notice> : null}
         {doctorLoadStatus === "ready" && availableDoctors.length === 0 ? (
           <Panel>
             <EmptyState compact title="No professionals are available right now" description="Please check back soon." />
           </Panel>
         ) : null}
 
-        <Grid container spacing={2}>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {visibleDoctors.map((professional) => (
-            <Grid size={{ xs: 12, sm: 6, lg: 4 }} key={professional.id}>
-              <ProfessionalCard professional={professional} onRequest={openRequestDialog} requesting={requestingDoctorId === professional.id} />
-            </Grid>
+            <ProfessionalCard
+              key={professional.id}
+              professional={professional}
+              onRequest={openRequestDialog}
+              requesting={requestingDoctorId === professional.id}
+            />
           ))}
-        </Grid>
-      </Box>
+        </div>
+      </section>
 
       {/* Booking */}
       <Dialog
         open={Boolean(requestConfirmationDoctor)}
-        onClose={() => {
-          if (!requestingDoctorId) setRequestConfirmationDoctor(null);
+        onOpenChange={(open) => {
+          if (!open && !requestingDoctorId) setRequestConfirmationDoctor(null);
         }}
-        fullWidth
-        maxWidth="xs"
       >
-        <DialogContent sx={{ p: 3 }}>
-          <Stack spacing={2.5}>
-            <Box>
-              <Typography variant="h5">Book a session</Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                Choose a time that works for you.
-              </Typography>
-            </Box>
+        <DialogContent className="sm:max-w-md" showCloseButton={!requestingDoctorId}>
+          <DialogHeader>
+            <DialogTitle>Book a session</DialogTitle>
+            <DialogDescription>Choose a time that works for you.</DialogDescription>
+          </DialogHeader>
 
-            {requestConfirmationDoctor ? (
-              <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", p: 1.5, borderRadius: 2, border: `1px solid ${tokens.border}` }}>
-                <Avatar>{requestConfirmationDoctor.initials}</Avatar>
-                <Box sx={{ minWidth: 0 }}>
-                  <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>
-                    {requestConfirmationDoctor.name}
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    {requestConfirmationDoctor.specialty} · {requestConfirmationDoctor.sessionMode} · {requestConfirmationDoctor.fee}
-                  </Typography>
-                </Box>
-              </Stack>
-            ) : null}
+          {requestConfirmationDoctor ? (
+            <div className="flex items-center gap-3 rounded-lg border p-3">
+              <Avatar className="size-10">
+                <AvatarFallback className="bg-accent text-sm font-semibold text-accent-foreground">{requestConfirmationDoctor.initials}</AvatarFallback>
+              </Avatar>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold">{requestConfirmationDoctor.name}</p>
+                <p className="text-xs text-muted-foreground">
+                  {requestConfirmationDoctor.specialty} · {requestConfirmationDoctor.sessionMode} · {requestConfirmationDoctor.fee}
+                </p>
+              </div>
+            </div>
+          ) : null}
 
-            <TextField
-              fullWidth
-              label="Date and time"
+          <FormField
+            id="booking-starts-at"
+            label="Date and time"
+            hint="Book at least 12 hours ahead. The room opens 10 minutes before the start time."
+          >
+            <Input
+              id="booking-starts-at"
               type="datetime-local"
               value={requestedStartsAt}
+              min={toLocalInputValue(new Date(now + MIN_BOOKING_NOTICE_MS))}
+              step={900}
               onChange={(event) => {
                 setRequestDialogError(null);
                 setRequestedStartsAt(event.target.value);
               }}
-              slotProps={{
-                inputLabel: { shrink: true },
-                htmlInput: { min: toLocalInputValue(new Date(now + MIN_BOOKING_NOTICE_MS)), step: 900 },
-              }}
-              helperText="Book at least 12 hours ahead. The room opens 10 minutes before the start time."
             />
+          </FormField>
 
-            {requestDialogError ? <Alert severity="error">{requestDialogError}</Alert> : null}
+          {requestDialogError ? <Notice severity="error">{requestDialogError}</Notice> : null}
 
-            <Stack direction={{ xs: "column-reverse", sm: "row" }} spacing={1} sx={{ justifyContent: "flex-end" }}>
-              <Button variant="outlined" color="inherit" disabled={Boolean(requestingDoctorId)} onClick={() => setRequestConfirmationDoctor(null)}>
-                Cancel
-              </Button>
-              <Button
-                variant="contained"
-                disabled={Boolean(requestingDoctorId) || !requestConfirmationDoctor}
-                onClick={async () => {
-                  if (!requestConfirmationDoctor) return;
-                  const appointment = await handleRequestDoctor(requestConfirmationDoctor);
-                  if (appointment) {
-                    setRequestConfirmationDoctor(null);
-                    setPaymentError(null);
-                    if (appointment.fee_cents > 0) {
-                      setPaymentAppointment(appointment);
-                    } else {
-                      setRequestMessage(`Request sent to ${appointment.professional.name}. No payment is required for this session.`);
-                    }
+          <DialogFooter>
+            <Button variant="outline" disabled={Boolean(requestingDoctorId)} onClick={() => setRequestConfirmationDoctor(null)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={Boolean(requestingDoctorId) || !requestConfirmationDoctor}
+              onClick={async () => {
+                if (!requestConfirmationDoctor) return;
+                const appointment = await handleRequestDoctor(requestConfirmationDoctor);
+                if (appointment) {
+                  setRequestConfirmationDoctor(null);
+                  setPaymentError(null);
+                  if (appointment.fee_cents > 0) {
+                    setPaymentAppointment(appointment);
+                  } else {
+                    setRequestMessage(`Request sent to ${appointment.professional.name}. No payment is required for this session.`);
                   }
-                }}
-              >
-                {requestingDoctorId ? "Creating request…" : "Continue"}
-              </Button>
-            </Stack>
-          </Stack>
+                }
+              }}
+            >
+              {requestingDoctorId ? "Creating request…" : "Continue"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
       {/* Payment */}
       <Dialog
         open={Boolean(paymentAppointment)}
-        onClose={() => {
-          if (!paymentInitializing) setPaymentAppointment(null);
+        onOpenChange={(open) => {
+          if (!open && !paymentInitializing) setPaymentAppointment(null);
         }}
-        fullWidth
-        maxWidth="xs"
       >
-        <DialogContent sx={{ p: 3 }}>
-          <Stack spacing={2.5}>
-            <Box>
-              <Typography variant="h5">Complete payment</Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                Pay securely so {paymentAppointment?.professional.name} can accept and schedule your session.
-              </Typography>
-            </Box>
+        <DialogContent className="sm:max-w-md" showCloseButton={!paymentInitializing}>
+          <DialogHeader>
+            <DialogTitle>Complete payment</DialogTitle>
+            <DialogDescription>
+              Pay securely so {paymentAppointment?.professional.name} can accept and schedule your session.
+            </DialogDescription>
+          </DialogHeader>
 
-            <Box sx={{ p: 2, borderRadius: 2, bgcolor: tokens.surfaceMuted, border: `1px solid ${tokens.border}` }}>
-              <Stack direction="row" sx={{ justifyContent: "space-between", gap: 2 }}>
-                <Typography variant="body2" color="text.secondary">Professional</Typography>
-                <Typography variant="body2" sx={{ fontWeight: 500, textAlign: "right" }}>{paymentAppointment?.professional.name}</Typography>
-              </Stack>
-              <Stack direction="row" sx={{ justifyContent: "space-between", gap: 2, alignItems: "baseline", mt: 1.25, pt: 1.25, borderTop: `1px solid ${tokens.border}` }}>
-                <Typography variant="body2" color="text.secondary">Amount due</Typography>
-                <Typography variant="h4">{formatFee(paymentAppointment?.fee_cents, paymentAppointment?.currency)}</Typography>
-              </Stack>
-            </Box>
+          <div className="rounded-lg border bg-muted p-4 text-sm">
+            <div className="flex justify-between gap-4">
+              <span className="text-muted-foreground">Professional</span>
+              <span className="text-right font-medium">{paymentAppointment?.professional.name}</span>
+            </div>
+            <div className="mt-2.5 flex items-baseline justify-between gap-4 border-t pt-2.5">
+              <span className="text-muted-foreground">Amount due</span>
+              <span className="text-xl font-semibold">{formatFee(paymentAppointment?.fee_cents, paymentAppointment?.currency)}</span>
+            </div>
+          </div>
 
-            <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
-              <LockOutlined sx={{ color: tokens.textMuted, fontSize: 16, mt: 0.2 }} />
-              <Typography variant="caption" color="text.secondary">
-                Card and mobile-money details are entered on Paystack&apos;s secure checkout. Teladoc never stores them.
-              </Typography>
-            </Stack>
+          <p className="flex items-start gap-2 text-xs text-muted-foreground">
+            <Lock className="mt-0.5 size-3.5 shrink-0 text-slate-400" />
+            Card and mobile-money details are entered on Paystack&apos;s secure checkout. Teladoc never stores them.
+          </p>
 
-            {paymentError ? <Alert severity="error">{paymentError}</Alert> : null}
+          {paymentError ? <Notice severity="error">{paymentError}</Notice> : null}
 
-            <Stack direction={{ xs: "column-reverse", sm: "row" }} spacing={1}>
-              <Button fullWidth variant="outlined" color="inherit" disabled={paymentInitializing} onClick={() => setPaymentAppointment(null)}>
-                Pay later
-              </Button>
-              <Button
-                fullWidth
-                variant="contained"
-                disabled={paymentInitializing || !paymentAppointment}
-                onClick={() => paymentAppointment && void handlePaystackPayment(paymentAppointment)}
-              >
-                {paymentInitializing ? "Opening Paystack…" : "Pay securely"}
-              </Button>
-            </Stack>
-          </Stack>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row">
+            <Button variant="outline" className="flex-1" disabled={paymentInitializing} onClick={() => setPaymentAppointment(null)}>
+              Pay later
+            </Button>
+            <Button
+              className="flex-1"
+              disabled={paymentInitializing || !paymentAppointment}
+              onClick={() => paymentAppointment && void handlePaystackPayment(paymentAppointment)}
+            >
+              {paymentInitializing ? "Opening Paystack…" : "Pay securely"}
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
 

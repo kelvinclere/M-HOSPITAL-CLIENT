@@ -1,29 +1,22 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Visibility, VisibilityOff } from "@mui/icons-material";
+import { ChevronDown } from "lucide-react";
+import { FormField, Notice } from "@/src/components/ui-kit";
+import { Button } from "@/src/components/ui/button";
 import {
-  Alert,
-  Box,
-  Button,
-  Checkbox,
-  FormControl,
-  Grid,
-  IconButton,
-  InputAdornment,
-  InputLabel,
-  ListItemText,
-  MenuItem,
-  Select,
-  Stack,
-  TextField,
-  ToggleButton,
-  ToggleButtonGroup,
-  Typography,
-} from "@mui/material";
-import type { SelectChangeEvent } from "@mui/material/Select";
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/src/components/ui/dropdown-menu";
+import { Input } from "@/src/components/ui/input";
+import { PasswordInput } from "@/src/components/ui/password-input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/src/components/ui/select";
+import { Spinner } from "@/src/components/ui/spinner";
+import { ToggleGroup, ToggleGroupItem } from "@/src/components/ui/toggle-group";
 import { useAuth } from "@/src/features/auth/AuthContext";
-import { tokens } from "@/src/theme/appTheme";
+import { cn } from "@/src/lib/utils";
 import type { ProfessionalProfileRegistration, RegisterPayload } from "@/src/types/auth";
 
 const professionalTypes = [
@@ -39,18 +32,18 @@ type RegisterPageProps = {
   onLoginClick?: () => void;
 };
 
+
 export function RegisterPage({ onLoginClick }: RegisterPageProps) {
   const { error, register } = useAuth();
   const [registerRole, setRegisterRole] = useState<"client" | "professional">("client");
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmation, setShowConfirmation] = useState(false);
   const [selectedLanguages, setSelectedLanguages] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  function handleLanguageChange(event: SelectChangeEvent<string[]>) {
-    const value = event.target.value;
-    setSelectedLanguages(typeof value === "string" ? value.split(",") : value);
+  function toggleLanguage(language: string, checked: boolean) {
+    setSelectedLanguages((current) =>
+      checked ? languageOptions.filter((option) => option === language || current.includes(option)) : current.filter((item) => item !== language),
+    );
   }
 
   async function handleRegister(formData: FormData) {
@@ -71,7 +64,8 @@ export function RegisterPage({ onLoginClick }: RegisterPageProps) {
         last_name: String(formData.get("last_name") ?? ""),
         phone_number: String(formData.get("phone_number") ?? ""),
         date_of_birth: String(formData.get("date_of_birth") ?? ""),
-        gender: String(formData.get("gender") ?? ""),
+        // "unspecified" stands in for an empty choice, which Radix Select can't hold.
+        gender: String(formData.get("gender") ?? "").replace("unspecified", ""),
         locale: "en",
         time_zone: "Africa/Nairobi",
         role: registerRole,
@@ -111,183 +105,145 @@ export function RegisterPage({ onLoginClick }: RegisterPageProps) {
   }
 
   return (
-    <Box component="form" onSubmit={handleSubmit}>
-      <Stack spacing={2.25}>
-        {error || formError ? <Alert severity="error">{formError ?? error}</Alert> : null}
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      {error || formError ? <Notice severity="error">{formError ?? error}</Notice> : null}
 
-        <ToggleButtonGroup
-          exclusive
-          fullWidth
-          size="small"
-          value={registerRole}
-          onChange={(_, value: "client" | "professional" | null) => value && setRegisterRole(value)}
-          aria-label="Account type"
-          sx={{
-            p: 0.5,
-            gap: 0.5,
-            borderRadius: 2,
-            bgcolor: "#F2F4F7",
-            "& .MuiToggleButton-root": {
-              border: 0,
-              borderRadius: "6px !important",
-              textTransform: "none",
-              fontWeight: 500,
-              color: "text.secondary",
-              py: 0.75,
-            },
-            "& .Mui-selected": {
-              bgcolor: `${tokens.surface} !important`,
-              color: "text.primary !important",
-              fontWeight: 600,
-              boxShadow: "0 1px 2px rgba(16,24,40,0.08)",
-            },
-          }}
-        >
-          <ToggleButton value="client">I&apos;m seeking care</ToggleButton>
-          <ToggleButton value="professional">I&apos;m a professional</ToggleButton>
-        </ToggleButtonGroup>
+      <ToggleGroup
+        type="single"
+        value={registerRole}
+        onValueChange={(value) => value && setRegisterRole(value as "client" | "professional")}
+        aria-label="Account type"
+        className="w-full gap-1 rounded-lg bg-muted p-1"
+      >
+        {(
+          [
+            ["client", "I\u2019m seeking care"],
+            ["professional", "I\u2019m a professional"],
+          ] as const
+        ).map(([value, label]) => (
+          <ToggleGroupItem
+            key={value}
+            value={value}
+            className="h-8 flex-1 rounded-md! text-muted-foreground data-[state=on]:bg-card data-[state=on]:font-semibold data-[state=on]:text-foreground data-[state=on]:shadow-sm"
+          >
+            {label}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
 
-        <Grid container spacing={1.5}>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <TextField fullWidth required name="first_name" label="First name" size="small" />
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <TextField fullWidth required name="last_name" label="Last name" size="small" />
-          </Grid>
-          <Grid size={{ xs: 12 }}>
-            <TextField fullWidth required name="email" label="Email address" type="email" size="small" />
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <TextField
-              fullWidth
-              required
-              name="password"
-              label="Password"
-              type={showPassword ? "text" : "password"}
-              size="small"
-              helperText="Minimum 10 characters"
-              slotProps={{
-                input: {
-                  endAdornment: (
-                    <InputAdornment position="end">
-                      <IconButton aria-label={showPassword ? "Hide password" : "Show password"} edge="end" onClick={() => setShowPassword((current) => !current)}>
-                        {showPassword ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
-                      </IconButton>
-                    </InputAdornment>
-                  ),
-                },
-              }}
-            />
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <TextField
-              fullWidth
-              required
-              name="password_confirmation"
-              label="Confirm password"
-              type={showConfirmation ? "text" : "password"}
-              size="small"
-              slotProps={{
-                input: {
-                  endAdornment: (
-                    <InputAdornment position="end">
-                      <IconButton
-                        aria-label={showConfirmation ? "Hide password confirmation" : "Show password confirmation"}
-                        edge="end"
-                        onClick={() => setShowConfirmation((current) => !current)}
-                      >
-                        {showConfirmation ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
-                      </IconButton>
-                    </InputAdornment>
-                  ),
-                },
-              }}
-            />
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <TextField fullWidth name="phone_number" label="Phone number" size="small" />
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <TextField fullWidth name="date_of_birth" label="Date of birth" type="date" size="small" slotProps={{ inputLabel: { shrink: true } }} />
-          </Grid>
-          <Grid size={{ xs: 12 }}>
-            <TextField select fullWidth name="gender" label="Gender" size="small" defaultValue="">
-              <MenuItem value="">Prefer not to say</MenuItem>
-              <MenuItem value="female">Female</MenuItem>
-              <MenuItem value="male">Male</MenuItem>
-              <MenuItem value="non_binary">Non-binary</MenuItem>
-            </TextField>
-          </Grid>
-        </Grid>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <FormField id="reg-first-name" label="First name">
+          <Input id="reg-first-name" required name="first_name" autoComplete="given-name" />
+        </FormField>
+        <FormField id="reg-last-name" label="Last name">
+          <Input id="reg-last-name" required name="last_name" autoComplete="family-name" />
+        </FormField>
+        <FormField id="reg-email" label="Email address" className="sm:col-span-2">
+          <Input id="reg-email" required name="email" type="email" autoComplete="email" />
+        </FormField>
+        <FormField id="reg-password" label="Password" hint="Minimum 10 characters">
+          <PasswordInput id="reg-password" required name="password" autoComplete="new-password" />
+        </FormField>
+        <FormField id="reg-password-confirmation" label="Confirm password">
+          <PasswordInput id="reg-password-confirmation" required name="password_confirmation" autoComplete="new-password" />
+        </FormField>
+        <FormField id="reg-phone" label="Phone number">
+          <Input id="reg-phone" name="phone_number" type="tel" autoComplete="tel" />
+        </FormField>
+        <FormField id="reg-dob" label="Date of birth">
+          <Input id="reg-dob" name="date_of_birth" type="date" autoComplete="bday" />
+        </FormField>
+        <FormField id="reg-gender" label="Gender" className="sm:col-span-2">
+          <Select name="gender" defaultValue="unspecified">
+            <SelectTrigger id="reg-gender" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="unspecified">Prefer not to say</SelectItem>
+              <SelectItem value="female">Female</SelectItem>
+              <SelectItem value="male">Male</SelectItem>
+              <SelectItem value="non_binary">Non-binary</SelectItem>
+            </SelectContent>
+          </Select>
+        </FormField>
+      </div>
 
-        {registerRole === "professional" ? (
-          <Box sx={{ pt: 2, borderTop: `1px solid ${tokens.border}` }}>
-          <Typography variant="subtitle2" sx={{ mb: 1.5 }}>Professional details</Typography>
-          <Grid container spacing={1.5}>
-            <Grid size={{ xs: 12 }}>
-              <TextField select fullWidth required name="professional_type" label="Professional type" size="small" defaultValue="therapist">
-                {professionalTypes.map((type) => (
-                  <MenuItem key={type.value} value={type.value}>
-                    {type.label}
-                  </MenuItem>
-                ))}
-              </TextField>
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField fullWidth required name="license_number" label="License number" size="small" />
-            </Grid>
-            <Grid size={{ xs: 12 }}>
-              <TextField fullWidth name="headline" label="Professional headline" size="small" />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField fullWidth name="location" label="Location" size="small" />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <FormControl fullWidth size="small">
-                <InputLabel id="doctor-languages-label">Languages</InputLabel>
-                <Select
-                  labelId="doctor-languages-label"
-                  multiple
-                  name="languages"
-                  value={selectedLanguages}
-                  label="Languages"
-                  onChange={handleLanguageChange}
-                  renderValue={(selected) => selected.join(", ")}
-                >
-                  {languageOptions.map((language) => (
-                    <MenuItem key={language} value={language}>
-                      <Checkbox checked={selectedLanguages.includes(language)} />
-                      <ListItemText primary={language} />
-                    </MenuItem>
+      {registerRole === "professional" ? (
+        <div className="border-t pt-4">
+          <h3 className="mb-3 text-sm font-semibold">Professional details</h3>
+          <div className="grid gap-3 sm:grid-cols-6">
+            <FormField id="reg-pro-type" label="Professional type" className="sm:col-span-3">
+              <Select name="professional_type" defaultValue="therapist" required>
+                <SelectTrigger id="reg-pro-type" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {professionalTypes.map((type) => (
+                    <SelectItem key={type.value} value={type.value}>
+                      {type.label}
+                    </SelectItem>
                   ))}
-                </Select>
-              </FormControl>
-            </Grid>
-            <Grid size={{ xs: 12, sm: 4 }}>
-              <TextField fullWidth name="years_experience" label="Years experience" type="number" size="small" defaultValue={0} />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 4 }}>
-              <TextField fullWidth name="virtual_fee_cents" label="Virtual fee cents" type="number" size="small" defaultValue={0} />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 4 }}>
-              <TextField fullWidth name="session_duration_minutes" label="Session minutes" type="number" size="small" defaultValue={50} />
-            </Grid>
-          </Grid>
-          </Box>
-        ) : null}
+                </SelectContent>
+              </Select>
+            </FormField>
+            <FormField id="reg-license" label="License number" className="sm:col-span-3">
+              <Input id="reg-license" required name="license_number" />
+            </FormField>
+            <FormField id="reg-headline" label="Professional headline" className="sm:col-span-6">
+              <Input id="reg-headline" name="headline" placeholder="e.g. Licensed therapist for anxiety and stress" />
+            </FormField>
+            <FormField id="reg-location" label="Location" className="sm:col-span-3">
+              <Input id="reg-location" name="location" />
+            </FormField>
+            <FormField id="reg-languages" label="Languages" className="sm:col-span-3">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button id="reg-languages" type="button" variant="outline" className="w-full justify-between px-3 font-normal shadow-xs">
+                    <span className={cn("truncate", !selectedLanguages.length && "text-muted-foreground")}>
+                      {selectedLanguages.length ? selectedLanguages.join(", ") : "Select languages"}
+                    </span>
+                    <ChevronDown className="opacity-50" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-(--radix-dropdown-menu-trigger-width)">
+                  {languageOptions.map((language) => (
+                    <DropdownMenuCheckboxItem
+                      key={language}
+                      checked={selectedLanguages.includes(language)}
+                      onCheckedChange={(checked) => toggleLanguage(language, checked)}
+                      onSelect={(event) => event.preventDefault()}
+                    >
+                      {language}
+                    </DropdownMenuCheckboxItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </FormField>
+            <FormField id="reg-years" label="Years experience" className="sm:col-span-2">
+              <Input id="reg-years" name="years_experience" type="number" min={0} defaultValue={0} />
+            </FormField>
+            <FormField id="reg-fee" label="Virtual fee cents" className="sm:col-span-2">
+              <Input id="reg-fee" name="virtual_fee_cents" type="number" min={0} defaultValue={0} />
+            </FormField>
+            <FormField id="reg-minutes" label="Session minutes" className="sm:col-span-2">
+              <Input id="reg-minutes" name="session_duration_minutes" type="number" min={10} defaultValue={50} />
+            </FormField>
+          </div>
+        </div>
+      ) : null}
 
-        <Button type="submit" variant="contained" size="large" fullWidth disabled={loading}>
-          {loading ? "Creating account…" : "Create account"}
-        </Button>
-        {onLoginClick ? (
-          <Typography variant="body2" color="text.secondary" sx={{ textAlign: "center" }}>
-            Already have an account?{" "}
-            <Button variant="text" onClick={onLoginClick} sx={{ minHeight: 0, minWidth: 0, p: 0, verticalAlign: "baseline", fontSize: "inherit" }}>
-              Sign in
-            </Button>
-          </Typography>
-        ) : null}
-      </Stack>
-    </Box>
+      <Button type="submit" size="lg" className="w-full" disabled={loading}>
+        {loading ? <Spinner /> : null}
+        {loading ? "Creating account…" : "Create account"}
+      </Button>
+      {onLoginClick ? (
+        <p className="text-center text-sm text-muted-foreground">
+          Already have an account?{" "}
+          <button type="button" onClick={onLoginClick} className="font-semibold text-primary hover:underline">
+            Sign in
+          </button>
+        </p>
+      ) : null}
+    </form>
   );
 }

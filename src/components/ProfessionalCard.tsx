@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
-import { LanguageOutlined, LocationOnOutlined, Star } from "@mui/icons-material";
-import { Avatar, Box, Button, Card, Stack, Typography } from "@mui/material";
+import { Globe, MapPin, Star } from "lucide-react";
 import { StatusPill } from "@/src/components/ui-kit";
-import { tokens } from "@/src/theme/appTheme";
+import { Avatar, AvatarFallback } from "@/src/components/ui/avatar";
+import { Button } from "@/src/components/ui/button";
 import type { Professional } from "@/src/types/platform";
 
 type ProfessionalCardProps = {
@@ -19,69 +19,54 @@ export function ProfessionalCard({ professional, showBookingDetails = true, onRe
   const sessionLabel = professional.sessionMode === "Physical" ? "In person" : professional.sessionMode === "Hybrid" ? "Virtual & in person" : "Virtual";
 
   return (
-    <Card sx={{ height: "100%", display: "flex", flexDirection: "column", p: 2.5 }}>
-      <Stack direction="row" spacing={1.5} sx={{ alignItems: "flex-start" }}>
-        <Avatar sx={{ width: 44, height: 44 }}>{professional.initials}</Avatar>
-        <Box sx={{ minWidth: 0, flex: 1 }}>
-          <Typography variant="h6" noWrap>
-            {professional.name}
-          </Typography>
-          <Typography variant="body2" color="text.secondary" noWrap>
-            {professional.title}
-          </Typography>
-        </Box>
+    <div className="flex h-full flex-col rounded-xl border bg-card p-5 shadow-xs">
+      <div className="flex items-start gap-3">
+        <Avatar className="size-11">
+          <AvatarFallback className="bg-accent text-sm font-semibold text-accent-foreground">{professional.initials}</AvatarFallback>
+        </Avatar>
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate text-[15px] font-semibold">{professional.name}</h3>
+          <p className="truncate text-sm text-muted-foreground">{professional.title}</p>
+        </div>
         <StatusPill tone={professional.acceptingClients ? "success" : "neutral"} label={professional.acceptingClients ? "Available" : "Unavailable"} />
-      </Stack>
+      </div>
 
-      <Stack direction="row" spacing={0.75} useFlexGap sx={{ mt: 2, flexWrap: "wrap" }}>
+      <div className="mt-4 flex flex-wrap gap-1.5">
         <StatusPill tone="brand" label={professional.specialty} />
         <StatusPill label={sessionLabel} />
-      </Stack>
+      </div>
 
-      <Stack spacing={0.75} sx={{ mt: 2, color: "text.secondary" }}>
-        <Stack direction="row" spacing={1} sx={{ alignItems: "center", minWidth: 0 }}>
-          <LocationOnOutlined sx={{ fontSize: 17, color: tokens.textMuted }} />
-          <Typography variant="body2" noWrap>{professional.location}</Typography>
-        </Stack>
-        <Stack direction="row" spacing={1} sx={{ alignItems: "center", minWidth: 0 }}>
-          <LanguageOutlined sx={{ fontSize: 17, color: tokens.textMuted }} />
-          <Typography variant="body2" noWrap>{professional.languages.join(", ")}</Typography>
-        </Stack>
-      </Stack>
+      <div className="mt-4 flex flex-col gap-1.5 text-sm text-muted-foreground">
+        <div className="flex min-w-0 items-center gap-2">
+          <MapPin className="size-4 shrink-0 text-slate-400" />
+          <span className="truncate">{professional.location}</span>
+        </div>
+        <div className="flex min-w-0 items-center gap-2">
+          <Globe className="size-4 shrink-0 text-slate-400" />
+          <span className="truncate">{professional.languages.join(", ")}</span>
+        </div>
+      </div>
 
       {showBookingDetails ? (
-        <Stack
-          direction="row"
-          spacing={2}
-          sx={{ mt: "auto", pt: 2.5, alignItems: "center", justifyContent: "space-between" }}
-        >
-          <Box>
-            <Typography sx={{ fontWeight: 600, fontSize: 15 }}>
+        <div className="mt-auto flex items-center justify-between gap-4 pt-5">
+          <div>
+            <p className="text-[15px] font-semibold">
               {professional.fee}
-              <Typography component="span" variant="caption" color="text.secondary" sx={{ ml: 0.5 }}>
-                / session
-              </Typography>
-            </Typography>
-            <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", color: "text.secondary" }}>
-              <Star sx={{ fontSize: 15, color: "#F5A524" }} />
-              <Typography variant="caption">
-                {professional.rating}
-                {typeof experience === "number" ? ` · ${experience > 0 ? `${experience} yrs experience` : "New"}` : ""}
-              </Typography>
-            </Stack>
-          </Box>
+              <span className="ml-1 text-xs font-normal text-muted-foreground">/ session</span>
+            </p>
+            <p className="flex items-center gap-1 text-xs text-muted-foreground">
+              <Star className="size-3.5 fill-amber-400 text-amber-400" />
+              {professional.rating}
+              {typeof experience === "number" ? ` · ${experience > 0 ? `${experience} yrs experience` : "New"}` : ""}
+            </p>
+          </div>
           {action ?? (
-            <Button
-              variant="contained"
-              size="small"
-              disabled={!professional.acceptingClients || requesting || !onRequest}
-              onClick={() => onRequest?.(professional)}
-            >
+            <Button size="sm" disabled={!professional.acceptingClients || requesting || !onRequest} onClick={() => onRequest?.(professional)}>
               {requesting ? "Requesting…" : "Book"}
             </Button>
           )}
-        </Stack>
+        </div>
       ) : null}
-    </Card>
+    </div>
   );
 }

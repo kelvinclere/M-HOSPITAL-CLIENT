@@ -2,14 +2,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 import NextLink from "next/link";
-import { PersonSearchOutlined, Search } from "@mui/icons-material";
-import { Alert, Box, Button, Grid, InputAdornment, MenuItem, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
+import { UserRoundSearch } from "lucide-react";
 import { SiteFrame } from "@/src/components/AppShell";
 import { ProfessionalCard } from "@/src/components/ProfessionalCard";
-import { EmptyState, LoadingState, PageContainer, PageHeader, Panel } from "@/src/components/ui-kit";
+import { EmptyState, LoadingState, Notice, PageContainer, PageHeader, Panel, SearchInput, SegmentedFilter } from "@/src/components/ui-kit";
+import { Button } from "@/src/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/src/components/ui/select";
 import { useAuth } from "@/src/features/auth/AuthContext";
 import { formatApiError, professionalApi } from "@/src/lib/api";
-import { tokens } from "@/src/theme/appTheme";
 import type { ProfessionalProfile } from "@/src/types/auth";
 import type { Professional, SessionMode } from "@/src/types/platform";
 
@@ -129,15 +129,15 @@ function DoctorsDirectoryContent() {
     if (!doctor.acceptingClients) return false;
     if (dashboardRole === "client") {
       return (
-        <Button size="small" variant="contained" component={NextLink} href={`/?book=${encodeURIComponent(doctor.id)}`}>
-          Book
+        <Button size="sm" asChild>
+          <NextLink href={`/?book=${encodeURIComponent(doctor.id)}`}>Book</NextLink>
         </Button>
       );
     }
     if (dashboardRole) return false;
     return (
-      <Button size="small" variant="contained" component={NextLink} href="/login">
-        Sign in to book
+      <Button size="sm" asChild>
+        <NextLink href="/login">Sign in to book</NextLink>
       </Button>
     );
   }
@@ -150,82 +150,64 @@ function DoctorsDirectoryContent() {
       />
 
       <Panel>
-        <Stack direction={{ xs: "column", md: "row" }} spacing={1.5}>
-          <TextField
-            fullWidth
-            size="small"
+        <div className="flex flex-col gap-3 md:flex-row">
+          <SearchInput
+            className="flex-1"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search by name, specialty, language, or location"
-            slotProps={{
-              input: {
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <Search fontSize="small" sx={{ color: tokens.textMuted }} />
-                  </InputAdornment>
-                ),
-              },
-            }}
+            aria-label="Search professionals"
           />
-          <TextField select size="small" value={specialty} onChange={(event) => setSpecialty(event.target.value)} sx={{ minWidth: { md: 220 } }} aria-label="Specialty">
-            {["All specialties", ...specialties].map((item) => (
-              <MenuItem key={item} value={item}>
-                {item}
-              </MenuItem>
-            ))}
-          </TextField>
-          <ToggleButtonGroup
-            exclusive
-            size="small"
+          <Select value={specialty} onValueChange={setSpecialty}>
+            <SelectTrigger aria-label="Specialty" className="w-full md:w-56">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {["All specialties", ...specialties].map((item) => (
+                <SelectItem key={item} value={item}>
+                  {item}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <SegmentedFilter
+            label="Session type"
             value={mode}
-            onChange={(_, value: (typeof modeFilters)[number] | null) => value && setMode(value)}
-            aria-label="Session type"
-            sx={{
-              flexShrink: 0,
-              "& .MuiToggleButton-root": { textTransform: "none", px: 1.5, fontWeight: 500, color: "text.secondary", borderColor: tokens.borderStrong, whiteSpace: "nowrap" },
-              "& .Mui-selected": { color: `${tokens.brandDark} !important`, bgcolor: `${tokens.brandSoft} !important`, fontWeight: 600 },
-            }}
-          >
-            {modeFilters.map((item) => (
-              <ToggleButton key={item} value={item}>
-                {item === "All sessions" ? "All" : item === "Physical" ? "In person" : item}
-              </ToggleButton>
-            ))}
-          </ToggleButtonGroup>
-        </Stack>
+            onChange={setMode}
+            options={modeFilters.map((item) => ({ value: item, label: item === "All sessions" ? "All" : item === "Physical" ? "In person" : item }))}
+          />
+        </div>
       </Panel>
 
-      <Box>
+      <div>
         {status === "ready" ? (
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+          <p className="mb-4 text-sm text-muted-foreground">
             {filteredDoctors.length} of {doctors.length} professionals · {availableCount} accepting new clients
-          </Typography>
+          </p>
         ) : null}
 
         {status === "loading" ? <LoadingState label="Loading verified professionals…" /> : null}
-        {status === "error" ? <Alert severity="error">{error}</Alert> : null}
+        {status === "error" ? <Notice severity="error">{error}</Notice> : null}
 
         {status === "ready" && filteredDoctors.length === 0 ? (
           <Panel>
             <EmptyState
-              icon={<PersonSearchOutlined />}
+              icon={<UserRoundSearch />}
               title="No matching professionals"
               description="Try a broader search or clear one of the filters."
-              action={<Button variant="outlined" onClick={clearFilters}>Clear filters</Button>}
+              action={<Button variant="outline" onClick={clearFilters}>Clear filters</Button>}
             />
           </Panel>
         ) : null}
 
         {filteredDoctors.length > 0 ? (
-          <Grid container spacing={2}>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {filteredDoctors.map((doctor) => (
-              <Grid size={{ xs: 12, sm: 6, lg: 4 }} key={doctor.id}>
-                <ProfessionalCard professional={doctor} experience={doctor.experience} action={bookingAction(doctor)} />
-              </Grid>
+              <ProfessionalCard key={doctor.id} professional={doctor} experience={doctor.experience} action={bookingAction(doctor)} />
             ))}
-          </Grid>
+          </div>
         ) : null}
-      </Box>
+      </div>
     </PageContainer>
   );
 }

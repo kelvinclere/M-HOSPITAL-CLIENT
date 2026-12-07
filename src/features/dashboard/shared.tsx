@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Box, Stack, Typography } from "@mui/material";
 import { Panel, RowList, StatusPill, type Tone } from "@/src/components/ui-kit";
 import { dashboardApi } from "@/src/lib/api";
 import { sessionJoinState } from "@/src/lib/sessionTiming";
-import { tokens } from "@/src/theme/appTheme";
+import { Progress } from "@/src/components/ui/progress";
+import { cn } from "@/src/lib/utils";
 import type { AuthUser, BackendAppointment, BackendAppointmentStatus, BackendDashboardSummary, ProfessionalProfile } from "@/src/types/auth";
 import type { Appointment, AppointmentStatus, Professional, SessionMode, WorkspaceItem } from "@/src/types/platform";
 
@@ -227,49 +227,27 @@ export function DateTile({ value, size = "md" }: { value?: string | null; size?:
   const parts = appointmentDateParts(value);
   const large = size === "lg";
   return (
-    <Box
-      sx={{
-        width: large ? 64 : 48,
-        flexShrink: 0,
-        textAlign: "center",
-        py: large ? 1 : 0.5,
-        borderRadius: 2,
-        bgcolor: tokens.surfaceMuted,
-        border: `1px solid ${tokens.border}`,
-      }}
-    >
-      <Typography sx={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.06em", textTransform: "uppercase", color: tokens.brand, lineHeight: 1.4 }}>
-        {parts?.month ?? "TBA"}
-      </Typography>
-      <Typography sx={{ fontSize: large ? 24 : 18, fontWeight: 600, lineHeight: 1.15, color: "text.primary" }}>
-        {parts?.day ?? "–"}
-      </Typography>
-      {large ? (
-        <Typography variant="caption" color="text.secondary">
-          {parts?.weekday.slice(0, 3) ?? ""}
-        </Typography>
-      ) : null}
-    </Box>
+    <div className={cn("shrink-0 rounded-lg border bg-muted text-center", large ? "w-16 py-2" : "w-12 py-1")}>
+      <div className="text-[11px] font-semibold uppercase leading-snug tracking-wider text-primary">{parts?.month ?? "TBA"}</div>
+      <div className={cn("font-semibold leading-tight", large ? "text-2xl" : "text-lg")}>{parts?.day ?? "–"}</div>
+      {large ? <div className="text-xs text-muted-foreground">{parts?.weekday.slice(0, 3) ?? ""}</div> : null}
+    </div>
   );
 }
 
 /** A simple titled list of workspace items (notifications, tasks, members). */
 export function WorkspaceList({ title, description, items }: { title: string; description: string; items: WorkspaceItem[] }) {
   return (
-    <Panel title={title} description={description} sx={{ height: "100%" }}>
+    <Panel title={title} description={description}>
       <RowList>
         {items.map((item) => (
-          <Stack key={item.title} direction="row" spacing={2} sx={{ alignItems: "flex-start", justifyContent: "space-between" }}>
-            <Box sx={{ minWidth: 0 }}>
-              <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                {item.title}
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                {item.description}
-              </Typography>
-            </Box>
+          <div key={item.title} className="flex items-start justify-between gap-4">
+            <div className="min-w-0 text-sm">
+              <p className="font-semibold">{item.title}</p>
+              <p className="text-muted-foreground">{item.description}</p>
+            </div>
             <StatusPill label={item.meta} />
-          </Stack>
+          </div>
         ))}
       </RowList>
     </Panel>
@@ -280,21 +258,13 @@ export function WorkspaceList({ title, description, items }: { title: string; de
 export function ProgressMetric({ label, value, helper, progress }: { label: string; value: string; helper: string; progress: number }) {
   const clamped = Math.max(0, Math.min(100, progress));
   return (
-    <Box>
-      <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "baseline", gap: 1 }}>
-        <Typography variant="body2" color="text.secondary">
-          {label}
-        </Typography>
-        <Typography variant="body2" sx={{ fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
-          {value}
-        </Typography>
-      </Stack>
-      <Box sx={{ mt: 1, height: 6, borderRadius: 99, bgcolor: "#EEF1F4", overflow: "hidden" }}>
-        <Box sx={{ width: `${clamped}%`, height: "100%", borderRadius: 99, bgcolor: tokens.brand, transition: "width 300ms ease" }} />
-      </Box>
-      <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.75 }}>
-        {helper}
-      </Typography>
-    </Box>
+    <div>
+      <div className="flex items-baseline justify-between gap-2 text-sm">
+        <span className="text-muted-foreground">{label}</span>
+        <span className="font-semibold tabular-nums">{value}</span>
+      </div>
+      <Progress value={clamped} className="mt-2 h-1.5 bg-slate-100" />
+      <p className="mt-1.5 text-xs text-muted-foreground">{helper}</p>
+    </div>
   );
 }

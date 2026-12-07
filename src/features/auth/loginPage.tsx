@@ -1,10 +1,13 @@
 "use client";
 
 import { useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from "react";
-import { Visibility, VisibilityOff } from "@mui/icons-material";
-import { Alert, Box, Button, CircularProgress, Divider, IconButton, InputAdornment, Stack, TextField, Typography } from "@mui/material";
+import { Notice } from "@/src/components/ui-kit";
+import { Button } from "@/src/components/ui/button";
+import { Input } from "@/src/components/ui/input";
+import { Label } from "@/src/components/ui/label";
+import { PasswordInput } from "@/src/components/ui/password-input";
+import { Spinner } from "@/src/components/ui/spinner";
 import { useAuth } from "@/src/features/auth/AuthContext";
-import { tokens } from "@/src/theme/appTheme";
 import type { TwoFactorChallenge } from "@/src/types/auth";
 
 type LoginPageProps = {
@@ -14,17 +17,8 @@ type LoginPageProps = {
 const OTP_LENGTH = 6;
 const emptyOtp = () => Array<string>(OTP_LENGTH).fill("");
 
-function FieldLabel({ htmlFor, children }: { htmlFor: string; children: string }) {
-  return (
-    <Typography component="label" htmlFor={htmlFor} sx={{ display: "block", mb: 0.75, fontSize: 14, fontWeight: 500, color: "text.primary" }}>
-      {children}
-    </Typography>
-  );
-}
-
 export function LoginPage({ onRegisterClick }: LoginPageProps) {
   const { clearError, error, login, resendOtp, verifyOtp } = useAuth();
-  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
   const [challenge, setChallenge] = useState<TwoFactorChallenge | null>(null);
@@ -140,157 +134,107 @@ export function LoginPage({ onRegisterClick }: LoginPageProps) {
 
   if (challenge) {
     return (
-      <Box component="form" onSubmit={handleOtpSubmit}>
-        <Stack spacing={2.5}>
-          <Box>
-            <Typography variant="h5">Check your email</Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-              Enter the 6-digit code sent to{" "}
-              <Box component="span" sx={{ color: "text.primary", fontWeight: 500 }}>{challenge.masked_email ?? "your registered email address"}</Box>. {expiryText}
-            </Typography>
-          </Box>
+      <form onSubmit={handleOtpSubmit} className="flex flex-col gap-5">
+        <div>
+          <h2 className="text-lg font-semibold">Check your email</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Enter the 6-digit code sent to{" "}
+            <span className="font-medium text-foreground">{challenge.masked_email ?? "your registered email address"}</span>. {expiryText}
+          </p>
+        </div>
 
-          {error ? <Alert severity="error">{error}</Alert> : null}
-          {resendMessage ? <Alert severity="success">{resendMessage}</Alert> : null}
+        {error ? <Notice severity="error">{error}</Notice> : null}
+        {resendMessage ? <Notice severity="success">{resendMessage}</Notice> : null}
 
-          <Box
-            role="group"
-            aria-label="One-time password"
-            onPaste={handleOtpPaste}
-            sx={{ display: "flex", justifyContent: "space-between", gap: { xs: 0.75, sm: 1 } }}
-          >
-            {otpDigits.map((digit, index) => (
-              <TextField
-                key={index}
-                required
-                value={digit}
-                type="text"
-                inputRef={(element) => {
-                  otpInputRefs.current[index] = element;
-                }}
-                onFocus={(event) => event.currentTarget.select()}
-                onChange={(event) => setOtpFrom(index, event.target.value)}
-                onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => handleOtpKeyDown(index, event)}
-                slotProps={{
-                  htmlInput: {
-                    "aria-label": `OTP digit ${index + 1}`,
-                    autoComplete: index === 0 ? "one-time-code" : "off",
-                    inputMode: "numeric",
-                    maxLength: 1,
-                    pattern: "[0-9]",
-                  },
-                }}
-                sx={{
-                  flex: 1,
-                  maxWidth: 56,
-                  "& .MuiOutlinedInput-root": { height: { xs: 48, sm: 56 } },
-                  "& input": { p: 0, textAlign: "center", fontSize: { xs: "1.25rem", sm: "1.5rem" }, fontWeight: 600 },
-                }}
-              />
-            ))}
-          </Box>
-
-          {challenge.development_otp ? (
-            <Typography variant="caption" color="text.secondary">
-              Development mode: the code has been filled in automatically.
-            </Typography>
-          ) : null}
-
-          <Button
-            type="submit"
-            variant="contained"
-            size="large"
-            fullWidth
-            disabled={loading || otpDigits.some((digit) => !digit)}
-            startIcon={loading ? <CircularProgress size={16} color="inherit" /> : undefined}
-          >
-            {loading ? "Verifying…" : "Verify and continue"}
-          </Button>
-
-          <Stack direction="row" spacing={1} sx={{ justifyContent: "space-between", alignItems: "center" }}>
-            <Button type="button" size="small" disabled={resending} onClick={handleResendOtp}>
-              {resending ? "Sending…" : "Resend code"}
-            </Button>
-            <Button
-              type="button"
-              size="small"
-              color="inherit"
-              onClick={() => {
-                setChallenge(null);
-                setOtpDigits(emptyOtp());
-                setResendMessage(null);
-                clearError();
+        <div role="group" aria-label="One-time password" onPaste={handleOtpPaste} className="flex justify-between gap-1.5 sm:gap-2">
+          {otpDigits.map((digit, index) => (
+            <Input
+              key={index}
+              required
+              value={digit}
+              type="text"
+              ref={(element) => {
+                otpInputRefs.current[index] = element;
               }}
-            >
-              Use different credentials
-            </Button>
-          </Stack>
-        </Stack>
-      </Box>
+              onFocus={(event) => event.currentTarget.select()}
+              onChange={(event) => setOtpFrom(index, event.target.value)}
+              onKeyDown={(event) => handleOtpKeyDown(index, event)}
+              aria-label={`OTP digit ${index + 1}`}
+              autoComplete={index === 0 ? "one-time-code" : "off"}
+              inputMode="numeric"
+              maxLength={1}
+              pattern="[0-9]"
+              className="h-12 max-w-14 flex-1 p-0 text-center text-xl font-semibold sm:h-14 sm:text-2xl"
+            />
+          ))}
+        </div>
+
+        {challenge.development_otp ? (
+          <p className="text-xs text-muted-foreground">Development mode: the code has been filled in automatically.</p>
+        ) : null}
+
+        <Button type="submit" size="lg" className="w-full" disabled={loading || otpDigits.some((digit) => !digit)}>
+          {loading ? <Spinner /> : null}
+          {loading ? "Verifying…" : "Verify and continue"}
+        </Button>
+
+        <div className="flex items-center justify-between gap-2">
+          <Button type="button" variant="ghost" size="sm" className="text-primary" disabled={resending} onClick={handleResendOtp}>
+            {resending ? "Sending…" : "Resend code"}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="text-muted-foreground"
+            onClick={() => {
+              setChallenge(null);
+              setOtpDigits(emptyOtp());
+              setResendMessage(null);
+              clearError();
+            }}
+          >
+            Use different credentials
+          </Button>
+        </div>
+      </form>
     );
   }
 
   return (
-    <Box component="form" onSubmit={handleSubmit}>
-      <Stack spacing={2.25}>
-        {error ? <Alert severity="error">{error}</Alert> : null}
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      {error ? <Notice severity="error">{error}</Notice> : null}
 
-        <Box>
-          <FieldLabel htmlFor="login-email">Email</FieldLabel>
-          <TextField
-            id="login-email"
-            fullWidth
-            required
-            name="email"
-            type="email"
-            placeholder="you@example.com"
-            autoComplete="email"
-          />
-        </Box>
-        <Box>
-          <FieldLabel htmlFor="login-password">Password</FieldLabel>
-          <TextField
-            id="login-password"
-            fullWidth
-            required
-            name="password"
-            type={showPassword ? "text" : "password"}
-            placeholder="Enter your password"
-            autoComplete="current-password"
-            slotProps={{
-              input: {
-                endAdornment: (
-                  <InputAdornment position="end">
-                    <IconButton size="small" aria-label={showPassword ? "Hide password" : "Show password"} edge="end" onClick={() => setShowPassword((current) => !current)}>
-                      {showPassword ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
-                    </IconButton>
-                  </InputAdornment>
-                ),
-              },
-            }}
-          />
-        </Box>
-        <Button
-          type="submit"
-          variant="contained"
-          size="large"
-          fullWidth
-          disabled={loading}
-          startIcon={loading ? <CircularProgress size={16} color="inherit" /> : undefined}
-          sx={{ mt: 0.5 }}
-        >
-          {loading ? "Signing in…" : "Sign in"}
-        </Button>
+      <div className="grid gap-2">
+        <Label htmlFor="login-email">Email</Label>
+        <Input id="login-email" required name="email" type="email" placeholder="you@example.com" autoComplete="email" className="h-10" />
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="login-password">Password</Label>
+        <PasswordInput
+          id="login-password"
+          required
+          name="password"
+          placeholder="Enter your password"
+          autoComplete="current-password"
+          className="h-10"
+        />
+      </div>
+      <Button type="submit" size="lg" className="mt-1 w-full" disabled={loading}>
+        {loading ? <Spinner /> : null}
+        {loading ? "Signing in…" : "Sign in"}
+      </Button>
 
-        <Divider sx={{ "&::before, &::after": { borderColor: tokens.border } }}>
-          <Typography variant="caption" color="text.secondary">New to Teladoc?</Typography>
-        </Divider>
+      <div className="flex items-center gap-3 text-xs text-muted-foreground">
+        <span className="h-px flex-1 bg-border" />
+        New to Teladoc?
+        <span className="h-px flex-1 bg-border" />
+      </div>
 
-        <Button type="button" variant="outlined" size="large" fullWidth onClick={onRegisterClick}>
-          Create an account
-        </Button>
-      </Stack>
-    </Box>
+      <Button type="button" variant="outline" size="lg" className="w-full" onClick={onRegisterClick}>
+        Create an account
+      </Button>
+    </form>
   );
 }
 

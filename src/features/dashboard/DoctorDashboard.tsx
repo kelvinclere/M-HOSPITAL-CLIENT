@@ -2,17 +2,23 @@
 
 import { useEffect, useState } from "react";
 import NextLink from "next/link";
+import { CalendarCheck, Check, CircleCheck, Inbox, ToggleRight, Video, Wallet } from "lucide-react";
 import {
-  CheckCircleOutline,
-  CloseRounded,
-  EventAvailableOutlined,
-  InboxOutlined,
-  ScheduleOutlined,
-  ToggleOnOutlined,
-  VideocamOutlined,
-} from "@mui/icons-material";
-import { Alert, Box, Button, Dialog, DialogContent, Grid, IconButton, Stack, TextField, Typography } from "@mui/material";
-import { EmptyState, LoadingState, PageContainer, PageHeader, Panel, RowList, StatCard, StatusPill } from "@/src/components/ui-kit";
+  EmptyState,
+  FormField,
+  LoadingState,
+  Notice,
+  PageContainer,
+  PageHeader,
+  Panel,
+  RowList,
+  StatCard,
+  StatusPill,
+} from "@/src/components/ui-kit";
+import { Button } from "@/src/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/src/components/ui/dialog";
+import { Input } from "@/src/components/ui/input";
+import { Textarea } from "@/src/components/ui/textarea";
 import {
   ProgressMetric,
   WorkspaceList,
@@ -29,7 +35,7 @@ import {
 import { notifications, professionalWorkspace } from "@/src/data/platform";
 import { appointmentApi, formatApiError, verificationApi } from "@/src/lib/api";
 import { formatMeetingDuration, sessionJoinState, sessionRoomHref } from "@/src/lib/sessionTiming";
-import { tokens } from "@/src/theme/appTheme";
+import { cn } from "@/src/lib/utils";
 import type { AuthSession, AuthUser, BackendAppointment, UpdateProfilePayload } from "@/src/types/auth";
 
 export function DoctorDashboard({ user, accessToken }: { user: AuthUser; accessToken: string }) {
@@ -169,6 +175,17 @@ export function DoctorDashboard({ user, accessToken }: { user: AuthUser; accessT
   const accepting = Boolean(user.professional_profile?.accepting_clients);
   const actionSucceeded = Boolean(actionMessage && (actionMessage.includes("accepted") || actionMessage.includes("declined") || actionMessage.includes("cleared")));
 
+  const closeSchedule = () => {
+    if (actingAppointmentId) return;
+    setSchedulingAppointmentId(null);
+    setScheduleFormError(null);
+  };
+  const closeDecline = () => {
+    if (actingAppointmentId) return;
+    setDecliningAppointmentId(null);
+    setDeclineFormError(null);
+  };
+
   return (
     <PageContainer>
       <PageHeader
@@ -176,327 +193,258 @@ export function DoctorDashboard({ user, accessToken }: { user: AuthUser; accessT
         title={`${getTimeBasedGreetingText(user)}, ${user.full_name}`}
         description="Review requests, prepare sessions, and keep client care moving."
         actions={
-          <Button variant="outlined" component={NextLink} href="/profile" startIcon={<ToggleOnOutlined />}>
-            {accepting ? "Accepting new clients" : "Not accepting clients"}
+          <Button asChild variant="outline">
+            <NextLink href="/profile">
+              <ToggleRight className={accepting ? "text-primary" : "text-slate-400"} />
+              {accepting ? "Accepting new clients" : "Not accepting clients"}
+            </NextLink>
           </Button>
         }
       />
 
-      {appointmentLoadStatus === "error" ? <Alert severity="error">{appointmentLoadError}</Alert> : null}
+      {appointmentLoadStatus === "error" ? <Notice severity="error">{appointmentLoadError}</Notice> : null}
       {actionMessage ? (
-        <Alert severity={actionSucceeded ? "success" : "error"} onClose={() => setActionMessage(null)}>
+        <Notice severity={actionSucceeded ? "success" : "error"} onDismiss={() => setActionMessage(null)}>
           {actionMessage}
-        </Alert>
+        </Notice>
       ) : null}
 
-      <Grid container spacing={2}>
-        <Grid size={{ xs: 6, lg: 3 }}>
-          <StatCard icon={<InboxOutlined />} label="New requests" value={pendingRequestCount} hint="Waiting for your response" />
-        </Grid>
-        <Grid size={{ xs: 6, lg: 3 }}>
-          <StatCard icon={<EventAvailableOutlined />} label="Scheduled" value={scheduledSessionCount} hint="Confirmed and active care" />
-        </Grid>
-        <Grid size={{ xs: 6, lg: 3 }}>
-          <StatCard icon={<CheckCircleOutline />} label="Completed" value={completedSessionCount} hint="Sessions marked complete" />
-        </Grid>
-        <Grid size={{ xs: 6, lg: 3 }}>
-          <StatCard
-            icon={<ScheduleOutlined />}
-            label="Net earnings"
-            value={formatFee(netEarnings, dashboardSummary?.currency ?? user.professional_profile?.currency)}
-            hint={`${netEarningsRate}% of gross after platform fees`}
-          />
-        </Grid>
-      </Grid>
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard icon={<Inbox />} label="New requests" value={pendingRequestCount} hint="Waiting for your response" />
+        <StatCard icon={<CalendarCheck />} label="Scheduled" value={scheduledSessionCount} hint="Confirmed and active care" />
+        <StatCard icon={<CircleCheck />} label="Completed" value={completedSessionCount} hint="Sessions marked complete" />
+        <StatCard
+          icon={<Wallet />}
+          label="Net earnings"
+          value={formatFee(netEarnings, dashboardSummary?.currency ?? user.professional_profile?.currency)}
+          hint={`${netEarningsRate}% of gross after platform fees`}
+        />
+      </div>
 
       <Panel title="Practice overview" description="Caseload, outcomes, and reputation at a glance.">
-        <Grid container spacing={3}>
-          <Grid size={{ xs: 12, sm: 6, lg: 4 }}>
-            <ProgressMetric label="Session completion" value={`${practiceCompletionRate}%`} helper="Completed sessions across resolved appointments." progress={practiceCompletionRate} />
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6, lg: 4 }}>
-            <ProgressMetric
-              label="Clients supported"
-              value={(dashboardSummary?.total_clients ?? 0).toString()}
-              helper="Distinct clients with completed sessions."
-              progress={Math.min((dashboardSummary?.total_clients ?? 0) * 8, 100)}
-            />
-          </Grid>
-          <Grid size={{ xs: 12, sm: 6, lg: 4 }}>
-            <ProgressMetric
-              label="Client rating"
-              value={professionalRating > 0 ? `${professionalRating.toFixed(1)} / 5` : "New"}
-              helper={`${dashboardSummary?.rating_count ?? user.professional_profile?.rating_count ?? 0} published reviews.`}
-              progress={professionalRating > 0 ? professionalRating * 20 : 0}
-            />
-          </Grid>
-        </Grid>
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <ProgressMetric label="Session completion" value={`${practiceCompletionRate}%`} helper="Completed sessions across resolved appointments." progress={practiceCompletionRate} />
+          <ProgressMetric
+            label="Clients supported"
+            value={(dashboardSummary?.total_clients ?? 0).toString()}
+            helper="Distinct clients with completed sessions."
+            progress={Math.min((dashboardSummary?.total_clients ?? 0) * 8, 100)}
+          />
+          <ProgressMetric
+            label="Client rating"
+            value={professionalRating > 0 ? `${professionalRating.toFixed(1)} / 5` : "New"}
+            helper={`${dashboardSummary?.rating_count ?? user.professional_profile?.rating_count ?? 0} published reviews.`}
+            progress={professionalRating > 0 ? professionalRating * 20 : 0}
+          />
+        </div>
       </Panel>
 
-      <Grid id="appointments" container spacing={2} sx={{ scrollMarginTop: 88 }}>
-        <Grid size={{ xs: 12, lg: 8 }}>
-          <Stack spacing={2}>
-            <Panel title="Client requests" description="Accept requests, or decline them with a reason for the client.">
-              {appointmentLoadStatus === "loading" ? (
-                <LoadingState label="Loading client requests…" />
-              ) : activeAppointments.length === 0 ? (
-                <EmptyState compact icon={<InboxOutlined />} title="No open requests" description="New client requests will appear here." />
-              ) : (
-                <RowList>
-                  {activeAppointments.map((appointment) => {
-                    const displayAppointment = backendAppointmentToAppointment(appointment);
-                    const canRespond = appointment.status === "pending_payment";
-                    const paymentReceived = appointment.fee_cents === 0 || appointment.payment_status === "paid";
-                    const canClear = appointment.status === "confirmed" || appointment.status === "in_progress";
-                    const isActing = actingAppointmentId === appointment.id;
-                    const joinState = sessionJoinState(appointment, now);
+      <div id="appointments" className="grid scroll-mt-24 items-start gap-4 lg:grid-cols-3">
+        <div className="flex flex-col gap-4 lg:col-span-2">
+          <Panel title="Client requests" description="Accept requests, or decline them with a reason for the client.">
+            {appointmentLoadStatus === "loading" ? (
+              <LoadingState label="Loading client requests…" />
+            ) : activeAppointments.length === 0 ? (
+              <EmptyState compact icon={<Inbox />} title="No open requests" description="New client requests will appear here." />
+            ) : (
+              <RowList>
+                {activeAppointments.map((appointment) => {
+                  const displayAppointment = backendAppointmentToAppointment(appointment);
+                  const canRespond = appointment.status === "pending_payment";
+                  const paymentReceived = appointment.fee_cents === 0 || appointment.payment_status === "paid";
+                  const canClear = appointment.status === "confirmed" || appointment.status === "in_progress";
+                  const isActing = actingAppointmentId === appointment.id;
+                  const joinState = sessionJoinState(appointment, now);
 
-                    return (
-                      <Stack key={appointment.id} spacing={1.5}>
-                        <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ justifyContent: "space-between", alignItems: { sm: "flex-start" } }}>
-                          <Box sx={{ minWidth: 0 }}>
-                            <Typography variant="body2" sx={{ fontWeight: 600 }}>{appointment.client.name}</Typography>
-                            <Typography variant="body2" color="text.secondary">
-                              {displayAppointment.mode} · {displayAppointment.time}
-                            </Typography>
-                            <Typography variant="caption" color="text.secondary">
-                              {displayAppointment.reason}
-                            </Typography>
-                          </Box>
-                          <Stack direction="row" spacing={0.75} useFlexGap sx={{ flexWrap: "wrap" }}>
-                            {canRespond ? (
-                              <StatusPill tone={paymentReceived ? "success" : "warning"} label={paymentReceived ? "Paid" : "Awaiting payment"} />
-                            ) : null}
-                            <StatusPill tone={statusTone(displayAppointment.status)} label={displayAppointment.status} />
-                          </Stack>
-                        </Stack>
-
-                        {canRespond || canClear || joinState !== "unavailable" ? (
-                          <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
-                            {joinState === "open" ? (
-                              <Button size="small" variant="contained" startIcon={<VideocamOutlined />} component={NextLink} href={sessionRoomHref(appointment.id)}>
-                                Join session
-                              </Button>
-                            ) : null}
-                            {canRespond ? (
-                              <>
-                                <Button size="small" variant="contained" disabled={isActing || !paymentReceived} onClick={() => openScheduleDialog(appointment)}>
-                                  {paymentReceived ? "Accept" : "Awaiting payment"}
-                                </Button>
-                                <Button
-                                  size="small"
-                                  variant="outlined"
-                                  disabled={isActing}
-                                  onClick={() => {
-                                    setDecliningAppointmentId(appointment.id);
-                                    setDeclineFormError(null);
-                                  }}
-                                >
-                                  Decline
-                                </Button>
-                              </>
-                            ) : null}
-                            {canClear ? (
-                              <Button size="small" variant="outlined" disabled={isActing} onClick={() => handleClearSession(appointment)}>
-                                {isActing ? "Clearing…" : "Mark as done"}
-                              </Button>
-                            ) : null}
-                            {joinState === "early" ? (
-                              <Typography variant="caption" color="text.secondary">
-                                Room opens 10 minutes before the start time.
-                              </Typography>
-                            ) : null}
-                          </Stack>
-                        ) : null}
-                      </Stack>
-                    );
-                  })}
-                </RowList>
-              )}
-            </Panel>
-
-            <Panel title="Past sessions" description="Completed, declined, cancelled, or cleared sessions.">
-              {clearedAppointments.length === 0 ? (
-                <EmptyState compact title="No past sessions yet" />
-              ) : (
-                <RowList>
-                  {visibleCleared.map((appointment) => {
-                    const displayAppointment = backendAppointmentToAppointment(appointment);
-                    const duration = formatMeetingDuration(appointment.meeting?.duration_seconds);
-                    const over = isSessionOver(appointment);
-
-                    return (
-                      <Stack key={appointment.id} direction="row" spacing={2} sx={{ justifyContent: "space-between", alignItems: "flex-start" }}>
-                        <Box sx={{ minWidth: 0 }}>
-                          <Typography variant="body2" sx={{ fontWeight: 600 }}>{appointment.client.name}</Typography>
-                          <Typography variant="body2" color="text.secondary">
+                  return (
+                    <div key={appointment.id} className="flex flex-col gap-3">
+                      <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-start">
+                        <div className="min-w-0 text-sm">
+                          <p className="font-semibold">{appointment.client.name}</p>
+                          <p className="text-muted-foreground">
                             {displayAppointment.mode} · {displayAppointment.time}
-                            {duration ? ` · ${duration}` : ""}
-                          </Typography>
-                          {displayAppointment.status === "Declined" && displayAppointment.declineReason ? (
-                            <Typography variant="caption" color="text.secondary">
-                              Reason: {displayAppointment.declineReason}
-                            </Typography>
+                          </p>
+                          <p className="text-xs text-muted-foreground">{displayAppointment.reason}</p>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {canRespond ? (
+                            <StatusPill tone={paymentReceived ? "success" : "warning"} label={paymentReceived ? "Paid" : "Awaiting payment"} />
                           ) : null}
-                        </Box>
-                        <StatusPill tone={over ? "danger" : statusTone(displayAppointment.status)} label={over ? "Not attended" : displayAppointment.status} />
-                      </Stack>
-                    );
-                  })}
-                </RowList>
-              )}
-              {clearedAppointments.length > 5 ? (
-                <Box sx={{ textAlign: "center", pt: 1.5 }}>
-                  <Button color="inherit" onClick={() => setShowAllCleared((current) => !current)}>
-                    {showAllCleared ? "Show fewer" : `Show all ${clearedAppointments.length}`}
-                  </Button>
-                </Box>
-              ) : null}
-            </Panel>
-          </Stack>
-        </Grid>
+                          <StatusPill tone={statusTone(displayAppointment.status)} label={displayAppointment.status} />
+                        </div>
+                      </div>
 
-        <Grid size={{ xs: 12, lg: 4 }}>
-          <Stack spacing={2}>
-            <WorkspaceList title="Notifications" description="Messages, reminders, and record updates." items={notifications} />
-            <WorkspaceList title="Schedule" description="Availability and session preparation." items={professionalWorkspace} />
-            <Panel title="Clinical records" description="Private notes and diagnoses stay hidden from clients until a summary is shared.">
-              <Stack spacing={1}>
-                <Button fullWidth variant="outlined">Update session record</Button>
-                <Button fullWidth variant="outlined">Reply to client message</Button>
-              </Stack>
-            </Panel>
-          </Stack>
-        </Grid>
-      </Grid>
+                      {canRespond || canClear || joinState !== "unavailable" ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                          {joinState === "open" ? (
+                            <Button size="sm" asChild>
+                              <NextLink href={sessionRoomHref(appointment.id)}>
+                                <Video />
+                                Join session
+                              </NextLink>
+                            </Button>
+                          ) : null}
+                          {canRespond ? (
+                            <>
+                              <Button size="sm" disabled={isActing || !paymentReceived} onClick={() => openScheduleDialog(appointment)}>
+                                {paymentReceived ? "Accept" : "Awaiting payment"}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={isActing}
+                                onClick={() => {
+                                  setDecliningAppointmentId(appointment.id);
+                                  setDeclineFormError(null);
+                                }}
+                              >
+                                Decline
+                              </Button>
+                            </>
+                          ) : null}
+                          {canClear ? (
+                            <Button size="sm" variant="outline" disabled={isActing} onClick={() => handleClearSession(appointment)}>
+                              {isActing ? "Clearing…" : "Mark as done"}
+                            </Button>
+                          ) : null}
+                          {joinState === "early" ? (
+                            <span className="text-xs text-muted-foreground">Room opens 10 minutes before the start time.</span>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </RowList>
+            )}
+          </Panel>
+
+          <Panel title="Past sessions" description="Completed, declined, cancelled, or cleared sessions.">
+            {clearedAppointments.length === 0 ? (
+              <EmptyState compact title="No past sessions yet" />
+            ) : (
+              <RowList>
+                {visibleCleared.map((appointment) => {
+                  const displayAppointment = backendAppointmentToAppointment(appointment);
+                  const duration = formatMeetingDuration(appointment.meeting?.duration_seconds);
+                  const over = isSessionOver(appointment);
+
+                  return (
+                    <div key={appointment.id} className="flex items-start justify-between gap-4">
+                      <div className="min-w-0 text-sm">
+                        <p className="font-semibold">{appointment.client.name}</p>
+                        <p className="text-muted-foreground">
+                          {displayAppointment.mode} · {displayAppointment.time}
+                          {duration ? ` · ${duration}` : ""}
+                        </p>
+                        {displayAppointment.status === "Declined" && displayAppointment.declineReason ? (
+                          <p className="text-xs text-muted-foreground">Reason: {displayAppointment.declineReason}</p>
+                        ) : null}
+                      </div>
+                      <StatusPill tone={over ? "danger" : statusTone(displayAppointment.status)} label={over ? "Not attended" : displayAppointment.status} />
+                    </div>
+                  );
+                })}
+              </RowList>
+            )}
+            {clearedAppointments.length > 5 ? (
+              <div className="pt-3 text-center">
+                <Button variant="ghost" onClick={() => setShowAllCleared((current) => !current)}>
+                  {showAllCleared ? "Show fewer" : `Show all ${clearedAppointments.length}`}
+                </Button>
+              </div>
+            ) : null}
+          </Panel>
+        </div>
+
+        <div className="flex flex-col gap-4">
+          <WorkspaceList title="Notifications" description="Messages, reminders, and record updates." items={notifications} />
+          <WorkspaceList title="Schedule" description="Availability and session preparation." items={professionalWorkspace} />
+          <Panel title="Clinical records" description="Private notes and diagnoses stay hidden from clients until a summary is shared.">
+            <div className="flex flex-col gap-2">
+              <Button variant="outline" className="w-full">Update session record</Button>
+              <Button variant="outline" className="w-full">Reply to client message</Button>
+            </div>
+          </Panel>
+        </div>
+      </div>
 
       {/* Accept */}
-      <Dialog
-        open={Boolean(schedulingAppointment)}
-        onClose={() => {
-          if (actingAppointmentId) return;
-          setSchedulingAppointmentId(null);
-          setScheduleFormError(null);
-        }}
-        fullWidth
-        maxWidth="xs"
-      >
-        <DialogContent sx={{ p: 3 }}>
+      <Dialog open={Boolean(schedulingAppointment)} onOpenChange={(open) => !open && closeSchedule()}>
+        <DialogContent className="sm:max-w-md" showCloseButton={!actingAppointmentId}>
           {schedulingAppointment ? (
-            <Stack spacing={2.5}>
-              <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "flex-start", gap: 2 }}>
-                <Box>
-                  <Typography variant="h5">Accept request</Typography>
-                  <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                    Accepting confirms the time {schedulingAppointment.client.name} chose and opens a session room.
-                  </Typography>
-                </Box>
-                <IconButton
-                  size="small"
-                  aria-label="Close"
-                  disabled={actingAppointmentId === schedulingAppointment.id}
-                  onClick={() => {
-                    setSchedulingAppointmentId(null);
-                    setScheduleFormError(null);
-                  }}
-                >
-                  <CloseRounded fontSize="small" />
-                </IconButton>
-              </Stack>
+            <>
+              <DialogHeader>
+                <DialogTitle>Accept request</DialogTitle>
+                <DialogDescription>
+                  Accepting confirms the time {schedulingAppointment.client.name} chose and opens a session room.
+                </DialogDescription>
+              </DialogHeader>
 
-              {scheduleFormError ? <Alert severity="error">{scheduleFormError}</Alert> : null}
+              {scheduleFormError ? <Notice severity="error">{scheduleFormError}</Notice> : null}
 
-              <Box sx={{ p: 2, borderRadius: 2, bgcolor: tokens.surfaceMuted, border: `1px solid ${tokens.border}` }}>
-                <Typography variant="body2" sx={{ fontWeight: 600 }}>{schedulingAppointment.client.name}</Typography>
-                <Typography variant="body2" color="text.secondary">
+              <div className="rounded-lg border bg-muted p-4 text-sm">
+                <p className="font-semibold">{schedulingAppointment.client.name}</p>
+                <p className="text-muted-foreground">
                   {backendAppointmentToAppointment(schedulingAppointment).mode} · {formatDisplayDateTime(schedulingAppointment.starts_at)}
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  {backendAppointmentToAppointment(schedulingAppointment).reason}
-                </Typography>
-              </Box>
+                </p>
+                <p className="text-xs text-muted-foreground">{backendAppointmentToAppointment(schedulingAppointment).reason}</p>
+              </div>
 
-              <Stack direction={{ xs: "column-reverse", sm: "row" }} spacing={1} sx={{ justifyContent: "flex-end" }}>
-                <Button
-                  variant="outlined"
-                  color="inherit"
-                  disabled={actingAppointmentId === schedulingAppointment.id}
-                  onClick={() => {
-                    setSchedulingAppointmentId(null);
-                    setScheduleFormError(null);
-                  }}
-                >
+              <DialogFooter>
+                <Button variant="outline" disabled={actingAppointmentId === schedulingAppointment.id} onClick={closeSchedule}>
                   Cancel
                 </Button>
-                <Button variant="contained" disabled={actingAppointmentId === schedulingAppointment.id} onClick={() => handleAcceptRequest(schedulingAppointment)}>
+                <Button disabled={actingAppointmentId === schedulingAppointment.id} onClick={() => handleAcceptRequest(schedulingAppointment)}>
                   {actingAppointmentId === schedulingAppointment.id ? "Accepting…" : "Accept request"}
                 </Button>
-              </Stack>
-            </Stack>
+              </DialogFooter>
+            </>
           ) : null}
         </DialogContent>
       </Dialog>
 
       {/* Decline */}
-      <Dialog
-        open={Boolean(decliningAppointment)}
-        onClose={() => {
-          if (actingAppointmentId) return;
-          setDecliningAppointmentId(null);
-          setDeclineFormError(null);
-        }}
-        fullWidth
-        maxWidth="xs"
-      >
-        <DialogContent sx={{ p: 3 }}>
+      <Dialog open={Boolean(decliningAppointment)} onOpenChange={(open) => !open && closeDecline()}>
+        <DialogContent className="sm:max-w-md" showCloseButton={!actingAppointmentId}>
           {decliningAppointment ? (
-            <Stack spacing={2.5}>
-              <Box>
-                <Typography variant="h5">Decline request</Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                  Let {decliningAppointment.client.name} know why you cannot accept this request.
-                </Typography>
-              </Box>
+            <>
+              <DialogHeader>
+                <DialogTitle>Decline request</DialogTitle>
+                <DialogDescription>Let {decliningAppointment.client.name} know why you cannot accept this request.</DialogDescription>
+              </DialogHeader>
 
-              {declineFormError ? <Alert severity="error">{declineFormError}</Alert> : null}
+              {declineFormError ? <Notice severity="error">{declineFormError}</Notice> : null}
 
-              <TextField
-                label="Reason"
-                multiline
-                minRows={4}
-                value={declineReasons[decliningAppointment.id] ?? ""}
-                onChange={(event) => {
-                  setDeclineFormError(null);
-                  setDeclineReasons((current) => ({
-                    ...current,
-                    [decliningAppointment.id]: event.target.value,
-                  }));
-                }}
-                autoFocus
-              />
-
-              <Stack direction={{ xs: "column-reverse", sm: "row" }} spacing={1} sx={{ justifyContent: "flex-end" }}>
-                <Button
-                  variant="outlined"
-                  color="inherit"
-                  disabled={actingAppointmentId === decliningAppointment.id}
-                  onClick={() => {
-                    setDecliningAppointmentId(null);
+              <FormField id="decline-reason" label="Reason">
+                <Textarea
+                  id="decline-reason"
+                  rows={4}
+                  value={declineReasons[decliningAppointment.id] ?? ""}
+                  onChange={(event) => {
                     setDeclineFormError(null);
+                    setDeclineReasons((current) => ({
+                      ...current,
+                      [decliningAppointment.id]: event.target.value,
+                    }));
                   }}
-                >
+                  autoFocus
+                />
+              </FormField>
+
+              <DialogFooter>
+                <Button variant="outline" disabled={actingAppointmentId === decliningAppointment.id} onClick={closeDecline}>
                   Cancel
                 </Button>
                 <Button
-                  variant="contained"
-                  color="error"
+                  variant="destructive"
                   disabled={actingAppointmentId === decliningAppointment.id}
                   onClick={() => handleDeclineRequest(decliningAppointment)}
                 >
                   {actingAppointmentId === decliningAppointment.id ? "Declining…" : "Send decline"}
                 </Button>
-              </Stack>
-            </Stack>
+              </DialogFooter>
+            </>
           ) : null}
         </DialogContent>
       </Dialog>
@@ -565,7 +513,7 @@ export function DoctorApprovalPending({
   ];
 
   return (
-    <PageContainer maxWidth={800}>
+    <PageContainer className="max-w-[800px]">
       <PageHeader
         eyebrow={profile ? formatRole(profile.professional_type) : "Clinician"}
         title={`${getTimeBasedGreetingText(user)}, ${user.full_name}`}
@@ -577,86 +525,74 @@ export function DoctorApprovalPending({
       />
 
       <Panel>
-        <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "space-between" }}>
-          <Typography variant="body2" color="text.secondary">Verification status</Typography>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-sm text-muted-foreground">Verification status</span>
           <StatusPill tone={isRejected ? "danger" : "warning"} label={formatRole(verificationStatus)} />
-        </Stack>
+        </div>
         {!isRejected ? (
-          <Stack spacing={1.5} sx={{ mt: 2.5, pt: 2.5, borderTop: `1px solid ${tokens.border}` }}>
+          <div className="mt-5 flex flex-col gap-3 border-t pt-5">
             {steps.map((step) => (
-              <Stack key={step.label} direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
-                <Box
-                  sx={{
-                    width: 20,
-                    height: 20,
-                    borderRadius: "50%",
-                    display: "grid",
-                    placeItems: "center",
-                    flexShrink: 0,
-                    bgcolor: step.done ? tokens.brand : "transparent",
-                    border: step.done ? 0 : `1.5px solid ${step.current ? tokens.brand : tokens.borderStrong}`,
-                    color: "white",
-                  }}
+              <div key={step.label} className="flex items-center gap-3">
+                <span
+                  className={cn(
+                    "grid size-5 shrink-0 place-items-center rounded-full text-white",
+                    step.done ? "bg-primary" : step.current ? "border-[1.5px] border-primary" : "border-[1.5px] border-input",
+                  )}
                 >
-                  {step.done ? <CheckCircleOutline sx={{ fontSize: 14 }} /> : null}
-                </Box>
-                <Typography variant="body2" sx={{ fontWeight: step.current ? 600 : 400, color: step.done || step.current ? "text.primary" : "text.secondary" }}>
+                  {step.done ? <Check className="size-3" strokeWidth={3} /> : null}
+                </span>
+                <span className={cn("text-sm", step.current && "font-semibold", !step.done && !step.current && "text-muted-foreground")}>
                   {step.label}
-                </Typography>
-              </Stack>
+                </span>
+              </div>
             ))}
-            <Typography variant="body2" color="text.secondary" sx={{ pt: 1 }}>
+            <p className="pt-2 text-sm text-muted-foreground">
               Once approved, you can manage appointments, availability, clinical records, and client messages.
-            </Typography>
-            {resubmitMessage ? <Alert severity="success">{resubmitMessage}</Alert> : null}
-          </Stack>
+            </p>
+            {resubmitMessage ? <Notice severity="success">{resubmitMessage}</Notice> : null}
+          </div>
         ) : null}
       </Panel>
 
       {isRejected ? (
         <Panel title="Resubmit application" description="Correct your details and add a short note for the reviewer.">
-          <Box component="form" action={handleResubmit}>
-            <Stack spacing={2.5}>
-              {resubmitMessage ? <Alert severity={resubmitted ? "success" : "error"}>{resubmitMessage}</Alert> : null}
-              <Grid container spacing={2}>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <TextField fullWidth required name="license_number" label="License number" size="small" defaultValue={profile?.license_number ?? ""} />
-                </Grid>
-                <Grid size={{ xs: 12, sm: 6 }}>
-                  <TextField fullWidth name="location" label="Location" size="small" defaultValue={profile?.location ?? ""} />
-                </Grid>
-                <Grid size={{ xs: 12 }}>
-                  <TextField fullWidth name="headline" label="Professional headline" size="small" defaultValue={profile?.headline ?? ""} />
-                </Grid>
-                <Grid size={{ xs: 6, sm: 3 }}>
-                  <TextField fullWidth name="years_experience" label="Years experience" type="number" size="small" defaultValue={profile?.years_experience ?? 0} />
-                </Grid>
-                <Grid size={{ xs: 6, sm: 3 }}>
-                  <TextField fullWidth name="session_duration_minutes" label="Session minutes" type="number" size="small" defaultValue={profile?.session_duration_minutes ?? 50} />
-                </Grid>
-                <Grid size={{ xs: 6, sm: 3 }}>
-                  <TextField fullWidth name="virtual_fee_cents" label="Virtual fee (cents)" type="number" size="small" defaultValue={profile?.virtual_fee_cents ?? 0} />
-                </Grid>
-                <Grid size={{ xs: 6, sm: 3 }}>
-                  <TextField fullWidth name="physical_fee_cents" label="Physical fee (cents)" type="number" size="small" defaultValue={profile?.physical_fee_cents ?? 0} />
-                </Grid>
-                <Grid size={{ xs: 12 }}>
-                  <TextField
-                    fullWidth
-                    multiline
-                    minRows={3}
-                    name="review_note"
-                    label="Note for the reviewer"
-                    size="small"
-                    placeholder="Explain what you corrected or what should be reviewed."
-                  />
-                </Grid>
-              </Grid>
-              <Button type="submit" variant="contained" disabled={resubmitting || resubmitted} sx={{ alignSelf: "flex-start" }}>
-                {resubmitting ? "Resubmitting…" : resubmitted ? "Submitted for review" : "Resubmit for review"}
-              </Button>
-            </Stack>
-          </Box>
+          <form action={handleResubmit} className="flex flex-col gap-5">
+            {resubmitMessage ? <Notice severity={resubmitted ? "success" : "error"}>{resubmitMessage}</Notice> : null}
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              <FormField id="resubmit-license" label="License number" className="col-span-2">
+                <Input id="resubmit-license" required name="license_number" defaultValue={profile?.license_number ?? ""} />
+              </FormField>
+              <FormField id="resubmit-location" label="Location" className="col-span-2">
+                <Input id="resubmit-location" name="location" defaultValue={profile?.location ?? ""} />
+              </FormField>
+              <FormField id="resubmit-headline" label="Professional headline" className="col-span-2 sm:col-span-4">
+                <Input id="resubmit-headline" name="headline" defaultValue={profile?.headline ?? ""} />
+              </FormField>
+              <FormField id="resubmit-years" label="Years experience">
+                <Input id="resubmit-years" name="years_experience" type="number" min={0} defaultValue={profile?.years_experience ?? 0} />
+              </FormField>
+              <FormField id="resubmit-minutes" label="Session minutes">
+                <Input id="resubmit-minutes" name="session_duration_minutes" type="number" min={10} defaultValue={profile?.session_duration_minutes ?? 50} />
+              </FormField>
+              <FormField id="resubmit-virtual-fee" label="Virtual fee (cents)">
+                <Input id="resubmit-virtual-fee" name="virtual_fee_cents" type="number" min={0} defaultValue={profile?.virtual_fee_cents ?? 0} />
+              </FormField>
+              <FormField id="resubmit-physical-fee" label="Physical fee (cents)">
+                <Input id="resubmit-physical-fee" name="physical_fee_cents" type="number" min={0} defaultValue={profile?.physical_fee_cents ?? 0} />
+              </FormField>
+              <FormField id="resubmit-note" label="Note for the reviewer" className="col-span-2 sm:col-span-4">
+                <Textarea
+                  id="resubmit-note"
+                  rows={3}
+                  name="review_note"
+                  placeholder="Explain what you corrected or what should be reviewed."
+                />
+              </FormField>
+            </div>
+            <Button type="submit" disabled={resubmitting || resubmitted} className="self-start">
+              {resubmitting ? "Resubmitting…" : resubmitted ? "Submitted for review" : "Resubmit for review"}
+            </Button>
+          </form>
         </Panel>
       ) : null}
     </PageContainer>

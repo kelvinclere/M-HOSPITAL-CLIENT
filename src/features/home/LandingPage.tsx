@@ -1,41 +1,31 @@
-"use client";
-
 import Image from "next/image";
 import NextLink from "next/link";
-import {
-  ArrowForward,
-  CheckCircleOutline,
-  ForumOutlined,
-  LockOutlined,
-  PsychologyOutlined,
-  VerifiedUserOutlined,
-  VideocamOutlined,
-} from "@mui/icons-material";
-import { Box, Button, Grid, Stack, Typography } from "@mui/material";
+import { ArrowRight, BrainCircuit, CircleCheck, Lock, MessagesSquare, ShieldCheck, Video } from "lucide-react";
 import { BrandLogo } from "@/src/components/BrandLogo";
 import { IconBadge } from "@/src/components/ui-kit";
-import { tokens } from "@/src/theme/appTheme";
+import { Button } from "@/src/components/ui/button";
+import { cn } from "@/src/lib/utils";
 
-const sectionSx = { maxWidth: 1200, mx: "auto", px: { xs: 2, sm: 3, md: 4 } } as const;
+const section = "mx-auto w-full max-w-[1200px] px-4 sm:px-6 md:px-8";
 
 const services = [
   {
-    icon: <PsychologyOutlined />,
+    icon: <BrainCircuit />,
     title: "Therapy & counseling",
     description: "Professionals who support anxiety, depression, trauma, relationships, and everyday wellbeing.",
   },
   {
-    icon: <VideocamOutlined />,
+    icon: <Video />,
     title: "Virtual appointments",
     description: "Meet your provider from home, with flexible session options and a clear schedule.",
   },
   {
-    icon: <ForumOutlined />,
+    icon: <MessagesSquare />,
     title: "Continuous support",
     description: "Keep care moving with secure messages, reminders, and clinician-shared summaries.",
   },
   {
-    icon: <LockOutlined />,
+    icon: <Lock />,
     title: "Private by design",
     description: "Role-based access keeps sensitive information visible only to the people in your care.",
   },
@@ -47,58 +37,34 @@ const steps = [
   { title: "Start your care", description: "Book a session, meet securely, and keep follow-up in one place." },
 ];
 
+const trust = [
+  { icon: <ShieldCheck />, title: "Verified care", text: "Every professional profile is reviewed before it appears." },
+  { icon: <BrainCircuit />, title: "Four care types", text: "Therapy, counseling, psychology, and psychiatry." },
+  { icon: <Video />, title: "Wherever you are", text: "Book and attend care from a comfortable place." },
+];
+
 function SectionIntro({ eyebrow, title, description }: { eyebrow: string; title: string; description?: string }) {
   return (
-    <Box sx={{ maxWidth: 620 }}>
-      <Typography variant="overline" sx={{ color: tokens.brand }}>
-        {eyebrow}
-      </Typography>
-      <Typography component="h2" variant="h2" sx={{ mt: 0.5, fontSize: { xs: "1.625rem", md: "2rem" } }}>
-        {title}
-      </Typography>
-      {description ? (
-        <Typography color="text.secondary" sx={{ mt: 1.5, fontSize: { md: 16 } }}>
-          {description}
-        </Typography>
-      ) : null}
-    </Box>
+    <div className="max-w-[620px]">
+      <p className="text-xs font-semibold tracking-wider text-primary uppercase">{eyebrow}</p>
+      <h2 className="mt-1 text-[26px] font-semibold leading-tight md:text-[32px]">{title}</h2>
+      {description ? <p className="mt-3 text-muted-foreground md:text-base">{description}</p> : null}
+    </div>
   );
 }
 
 export function LandingPage() {
   return (
-    <Box sx={{ bgcolor: tokens.surface }}>
+    <div className="bg-card">
       {/* Hero */}
-      <Box
-        component="section"
-        sx={{
-          position: "relative",
-          overflow: "hidden",
-          display: "flex",
-          flexDirection: "column",
-          borderBottom: `1px solid ${tokens.border}`,
-          bgcolor: "#F3F8FB",
-        }}
-      >
+      <section className="relative flex flex-col overflow-hidden border-b bg-[#F3F8FB]">
         {/* One optimized, priority-loaded image: a full-bleed backdrop on desktop, a card below the text on mobile. */}
-        <Box
-          sx={{
-            position: { xs: "relative", md: "absolute" },
-            inset: { md: 0 },
-            order: { xs: 2 },
-            mx: { xs: 2, md: 0 },
-            mb: { xs: 4, md: 0 },
-            aspectRatio: { xs: "16 / 10", md: "auto" },
-            borderRadius: { xs: 3, md: 0 },
-            overflow: "hidden",
-            "&::after": {
-              content: "''",
-              position: "absolute",
-              inset: 0,
-              display: { xs: "none", md: "block" },
-              background: "linear-gradient(90deg, #F3F8FB 0%, rgba(243,248,251,0.94) 34%, rgba(243,248,251,0) 62%)",
-            },
-          }}
+        <div
+          className={cn(
+            "relative order-2 mx-4 mb-8 aspect-[16/10] overflow-hidden rounded-2xl",
+            "md:absolute md:inset-0 md:m-0 md:aspect-auto md:rounded-none",
+            "md:after:absolute md:after:inset-0 md:after:bg-[linear-gradient(90deg,#F3F8FB_0%,rgba(243,248,251,0.94)_34%,rgba(243,248,251,0)_62%)] md:after:content-['']",
+          )}
         >
           <Image
             src="/assets/landing1.png"
@@ -106,197 +72,127 @@ export function LandingPage() {
             fill
             priority
             sizes="100vw"
-            style={{ objectFit: "cover", objectPosition: "75% center" }}
+            className="object-cover object-[75%_center]"
           />
-        </Box>
-        <Box sx={{ ...sectionSx, width: "100%", position: "relative", py: { xs: 6, md: 12 }, minHeight: { md: 560 }, display: "flex", alignItems: "center" }}>
-          <Stack spacing={3} sx={{ maxWidth: 540 }}>
-            <Stack
-              direction="row"
-              spacing={1}
-              sx={{
-                alignSelf: "flex-start",
-                alignItems: "center",
-                px: 1.25,
-                py: 0.5,
-                borderRadius: 999,
-                bgcolor: tokens.surface,
-                border: `1px solid ${tokens.border}`,
-              }}
-            >
-              <Box sx={{ width: 6, height: 6, borderRadius: "50%", bgcolor: tokens.brand }} />
-              <Typography variant="caption" sx={{ fontWeight: 500, color: "text.secondary" }}>
-                Verified mental health professionals
-              </Typography>
-            </Stack>
-            <Typography
-              component="h1"
-              sx={{
-                fontSize: { xs: "2.25rem", sm: "2.75rem", md: "3.25rem" },
-                lineHeight: 1.1,
-                fontWeight: 600,
-                letterSpacing: "-0.03em",
-                color: tokens.navy,
-              }}
-            >
+        </div>
+        <div className={cn(section, "relative flex items-center py-12 md:min-h-[560px] md:py-24")}>
+          <div className="flex max-w-[540px] flex-col gap-6">
+            <span className="inline-flex items-center gap-2 self-start rounded-full border bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground">
+              <span className="size-1.5 rounded-full bg-primary" />
+              Verified mental health professionals
+            </span>
+            <h1 className="text-4xl leading-[1.1] font-semibold tracking-[-0.03em] text-navy sm:text-[44px] md:text-[52px]">
               Mental healthcare that meets you where you are.
-            </Typography>
-            <Typography sx={{ color: "text.secondary", fontSize: { xs: 16, md: 17 }, lineHeight: 1.65 }}>
+            </h1>
+            <p className="text-base leading-relaxed text-muted-foreground md:text-[17px]">
               Find a qualified therapist, counselor, psychologist, or psychiatrist, and continue your care in one secure place.
-            </Typography>
-            <Stack direction={{ xs: "column", sm: "row" }} spacing={1.25}>
-              <Button component={NextLink} href="/register" variant="contained" size="large" endIcon={<ArrowForward />}>
-                Get started
+            </p>
+            <div className="flex flex-col gap-2.5 sm:flex-row">
+              <Button asChild size="lg">
+                <NextLink href="/register">
+                  Get started
+                  <ArrowRight />
+                </NextLink>
               </Button>
-              <Button component={NextLink} href="/doctors" variant="outlined" size="large">
-                Browse professionals
+              <Button asChild size="lg" variant="outline">
+                <NextLink href="/doctors">Browse professionals</NextLink>
               </Button>
-            </Stack>
-            <Stack direction={{ xs: "column", sm: "row" }} spacing={{ xs: 1, sm: 2.5 }} sx={{ pt: 0.5 }}>
+            </div>
+            <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:gap-5">
               {["Verified professionals", "Virtual sessions", "Secure follow-up"].map((item) => (
-                <Stack key={item} direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
-                  <CheckCircleOutline sx={{ fontSize: 17, color: tokens.brand }} />
-                  <Typography variant="body2" color="text.secondary">
-                    {item}
-                  </Typography>
-                </Stack>
+                <span key={item} className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                  <CircleCheck className="size-4 text-primary" />
+                  {item}
+                </span>
               ))}
-            </Stack>
-          </Stack>
-        </Box>
-
-      </Box>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* Trust strip */}
-      <Box sx={{ borderBottom: `1px solid ${tokens.border}` }}>
-        <Grid container sx={sectionSx}>
-          {[
-            { icon: <VerifiedUserOutlined />, title: "Verified care", text: "Every professional profile is reviewed before it appears." },
-            { icon: <PsychologyOutlined />, title: "Four care types", text: "Therapy, counseling, psychology, and psychiatry." },
-            { icon: <VideocamOutlined />, title: "Wherever you are", text: "Book and attend care from a comfortable place." },
-          ].map((item, index) => (
-            <Grid
-              key={item.title}
-              size={{ xs: 12, md: 4 }}
-              sx={{
-                py: { xs: 2.5, md: 4 },
-                pl: { md: index ? 4 : 0 },
-                borderTop: { xs: index ? `1px solid ${tokens.border}` : 0, md: 0 },
-                borderLeft: { md: index ? `1px solid ${tokens.border}` : 0 },
-              }}
-            >
-              <Stack direction="row" spacing={2} sx={{ alignItems: "flex-start" }}>
-                <IconBadge>{item.icon}</IconBadge>
-                <Box>
-                  <Typography variant="h6">{item.title}</Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    {item.text}
-                  </Typography>
-                </Box>
-              </Stack>
-            </Grid>
+      <div className="border-b">
+        <div className={cn(section, "grid divide-y md:grid-cols-3 md:divide-x md:divide-y-0")}>
+          {trust.map((item, index) => (
+            <div key={item.title} className={cn("flex items-start gap-4 py-5 md:py-8", index > 0 && "md:pl-8")}>
+              <IconBadge>{item.icon}</IconBadge>
+              <div>
+                <h3 className="text-[15px] font-semibold">{item.title}</h3>
+                <p className="text-sm text-muted-foreground">{item.text}</p>
+              </div>
+            </div>
           ))}
-        </Grid>
-      </Box>
+        </div>
+      </div>
 
       {/* Services */}
-      <Box id="services" component="section" sx={{ ...sectionSx, py: { xs: 8, md: 12 }, scrollMarginTop: 64 }}>
+      <section id="services" className={cn(section, "scroll-mt-16 py-16 md:py-24")}>
         <SectionIntro
           eyebrow="Care designed around you"
           title="Support for the moments that matter."
           description="From your first conversation to ongoing follow-up, every step stays simple, connected, and private."
         />
-        <Grid container spacing={2} sx={{ mt: { xs: 4, md: 6 } }}>
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 md:mt-12 md:grid-cols-4">
           {services.map((service) => (
-            <Grid key={service.title} size={{ xs: 12, sm: 6, md: 3 }}>
-              <Box sx={{ height: "100%", p: 3, borderRadius: 3, border: `1px solid ${tokens.border}`, bgcolor: tokens.surface }}>
-                <IconBadge>{service.icon}</IconBadge>
-                <Typography variant="h6" sx={{ mt: 2.5 }}>
-                  {service.title}
-                </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
-                  {service.description}
-                </Typography>
-              </Box>
-            </Grid>
+            <div key={service.title} className="h-full rounded-2xl border bg-card p-6">
+              <IconBadge>{service.icon}</IconBadge>
+              <h3 className="mt-5 text-[15px] font-semibold">{service.title}</h3>
+              <p className="mt-1.5 text-sm text-muted-foreground">{service.description}</p>
+            </div>
           ))}
-        </Grid>
-      </Box>
+        </div>
+      </section>
 
       {/* How it works */}
-      <Box component="section" sx={{ bgcolor: tokens.bg, borderTop: `1px solid ${tokens.border}`, borderBottom: `1px solid ${tokens.border}` }}>
-        <Box sx={{ ...sectionSx, py: { xs: 8, md: 12 } }}>
-          <SectionIntro eyebrow="How it works" title="The right care in three clear steps." description="You stay in control of who you see, how you meet, and what happens next." />
-          <Grid container spacing={{ xs: 3, md: 4 }} sx={{ mt: { xs: 4, md: 6 } }}>
+      <section className="border-y bg-background">
+        <div className={cn(section, "py-16 md:py-24")}>
+          <SectionIntro
+            eyebrow="How it works"
+            title="The right care in three clear steps."
+            description="You stay in control of who you see, how you meet, and what happens next."
+          />
+          <div className="mt-8 grid gap-6 md:mt-12 md:grid-cols-3 md:gap-8">
             {steps.map((step, index) => (
-              <Grid key={step.title} size={{ xs: 12, md: 4 }}>
-                <Box sx={{ pt: 2.5, borderTop: `2px solid ${index === 0 ? tokens.brand : tokens.border}` }}>
-                  <Typography variant="body2" sx={{ color: tokens.brand, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
-                    Step {index + 1}
-                  </Typography>
-                  <Typography variant="h5" sx={{ mt: 1 }}>
-                    {step.title}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
-                    {step.description}
-                  </Typography>
-                </Box>
-              </Grid>
+              <div key={step.title} className={cn("border-t-2 pt-5", index === 0 ? "border-primary" : "border-border")}>
+                <p className="text-sm font-semibold text-primary tabular-nums">Step {index + 1}</p>
+                <h3 className="mt-2 text-base font-semibold">{step.title}</h3>
+                <p className="mt-1.5 text-sm text-muted-foreground">{step.description}</p>
+              </div>
             ))}
-          </Grid>
-        </Box>
-      </Box>
+          </div>
+        </div>
+      </section>
 
       {/* Call to action */}
-      <Box component="section" sx={{ ...sectionSx, py: { xs: 8, md: 12 } }}>
-        <Stack
-          direction={{ xs: "column", md: "row" }}
-          spacing={3}
-          sx={{
-            p: { xs: 3, md: 5 },
-            borderRadius: 4,
-            bgcolor: tokens.brandSoft,
-            alignItems: { md: "center" },
-            justifyContent: "space-between",
-          }}
-        >
-          <Box sx={{ maxWidth: 560 }}>
-            <Typography component="h2" variant="h3" sx={{ color: tokens.navy }}>
-              Take the first step toward feeling better.
-            </Typography>
-            <Typography color="text.secondary" sx={{ mt: 1 }}>
+      <section className={cn(section, "py-16 md:py-24")}>
+        <div className="flex flex-col justify-between gap-6 rounded-3xl bg-accent p-6 md:flex-row md:items-center md:p-10">
+          <div className="max-w-[560px]">
+            <h2 className="text-2xl font-semibold text-navy">Take the first step toward feeling better.</h2>
+            <p className="mt-2 text-muted-foreground">
               Create your account, explore verified professionals, and choose care that fits your life.
-            </Typography>
-          </Box>
-          <Stack direction={{ xs: "column", sm: "row" }} spacing={1.25} sx={{ flexShrink: 0 }}>
-            <Button component={NextLink} href="/register" variant="contained" size="large">
-              Create an account
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-col gap-2.5 sm:flex-row">
+            <Button asChild size="lg">
+              <NextLink href="/register">Create an account</NextLink>
             </Button>
-            <Button component={NextLink} href="/login" variant="outlined" size="large">
-              Sign in
+            <Button asChild size="lg" variant="outline">
+              <NextLink href="/login">Sign in</NextLink>
             </Button>
-          </Stack>
-        </Stack>
-      </Box>
+          </div>
+        </div>
+      </section>
 
       {/* Footer */}
-      <Box component="footer" sx={{ borderTop: `1px solid ${tokens.border}` }}>
-        <Stack
-          direction={{ xs: "column", sm: "row" }}
-          spacing={2}
-          sx={{ ...sectionSx, py: 4, alignItems: { sm: "center" }, justifyContent: "space-between" }}
-        >
-          <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
+      <footer className="border-t">
+        <div className={cn(section, "flex flex-col gap-4 py-8 sm:flex-row sm:items-center sm:justify-between")}>
+          <div className="flex items-center gap-4">
             <BrandLogo width={110} />
-            <Typography variant="body2" color="text.secondary" sx={{ display: { xs: "none", md: "block" } }}>
-              Secure mental healthcare, wherever you are.
-            </Typography>
-          </Stack>
-          <Typography variant="body2" color="text.secondary">
-            © {new Date().getFullYear()} Teladoc
-          </Typography>
-        </Stack>
-      </Box>
-    </Box>
+            <p className="hidden text-sm text-muted-foreground md:block">Secure mental healthcare, wherever you are.</p>
+          </div>
+          <p className="text-sm text-muted-foreground">© {new Date().getFullYear()} Teladoc</p>
+        </div>
+      </footer>
+    </div>
   );
 }

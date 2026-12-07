@@ -1,8 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Alert, Box, Button, Dialog, DialogContent, Rating, Stack, TextField, Typography } from "@mui/material";
-import { tokens } from "@/src/theme/appTheme";
+import { CircleAlert } from "lucide-react";
+import { Alert, AlertDescription } from "@/src/components/ui/alert";
+import { Button } from "@/src/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/src/components/ui/dialog";
+import { Label } from "@/src/components/ui/label";
+import { StarRating } from "@/src/components/ui/star-rating";
+import { Textarea } from "@/src/components/ui/textarea";
 
 type RatingAppointment = {
   id: string;
@@ -35,66 +40,56 @@ export function SessionRatingDialog({
   return (
     <Dialog
       open={open}
-      onClose={() => {
-        if (!submitting) onClose();
+      onOpenChange={(next) => {
+        if (!next && !submitting) onClose();
       }}
-      fullWidth
-      maxWidth="xs"
     >
-      <DialogContent sx={{ p: 3 }}>
-        <Stack spacing={2.5}>
-          <Box>
-            <Typography variant="h5">How was your session?</Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-              Rate your experience with{" "}
-              <Box component="span" sx={{ color: "text.primary", fontWeight: 600 }}>
-                {appointment?.professionalName}
-              </Box>
-              . Your feedback helps others choose care confidently.
-            </Typography>
-          </Box>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>How was your session?</DialogTitle>
+          <DialogDescription>
+            Rate your experience with <span className="font-semibold text-foreground">{appointment?.professionalName}</span>. Your
+            feedback helps others choose care confidently.
+          </DialogDescription>
+        </DialogHeader>
 
-          <Stack spacing={0.5} sx={{ alignItems: "center", py: 2, borderRadius: 2, bgcolor: tokens.surfaceMuted, border: `1px solid ${tokens.border}` }}>
-            <Rating
-              value={rating}
-              onChange={(_, value) => setRating(value)}
-              size="large"
-              disabled={submitting}
-              sx={{ fontSize: "2.1rem", color: "#F5A524" }}
-            />
-            <Typography variant="caption" color="text.secondary">
-              {rating ? ratingLabels[rating] : "Select a rating"}
-            </Typography>
-          </Stack>
+        <div className="flex flex-col items-center gap-1 rounded-lg border bg-muted/60 py-4">
+          <StarRating value={rating} onChange={setRating} disabled={submitting} />
+          <span className="text-xs text-muted-foreground">{rating ? ratingLabels[rating] : "Select a rating"}</span>
+        </div>
 
-          <TextField
-            fullWidth
-            multiline
-            minRows={3}
-            label="Comment (optional)"
+        <div className="grid gap-2">
+          <Label htmlFor="rating-comment">Comment (optional)</Label>
+          <Textarea
+            id="rating-comment"
+            rows={3}
+            maxLength={2000}
             value={comment}
             onChange={(event) => setComment(event.target.value)}
             disabled={submitting}
-            slotProps={{ htmlInput: { maxLength: 2000 } }}
           />
+        </div>
 
-          {error ? <Alert severity="error">{error}</Alert> : null}
+        {error ? (
+          <Alert variant="destructive">
+            <CircleAlert />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : null}
 
-          <Stack direction={{ xs: "column-reverse", sm: "row" }} spacing={1} sx={{ justifyContent: "flex-end" }}>
-            <Button variant="outlined" color="inherit" disabled={submitting} onClick={onClose}>
-              Maybe later
-            </Button>
-            <Button
-              variant="contained"
-              disabled={submitting || !rating}
-              onClick={() => {
-                if (rating) void onSubmit(rating, comment.trim());
-              }}
-            >
-              {submitting ? "Submitting…" : "Submit rating"}
-            </Button>
-          </Stack>
-        </Stack>
+        <DialogFooter>
+          <Button variant="outline" disabled={submitting} onClick={onClose}>
+            Maybe later
+          </Button>
+          <Button
+            disabled={submitting || !rating}
+            onClick={() => {
+              if (rating) void onSubmit(rating, comment.trim());
+            }}
+          >
+            {submitting ? "Submitting…" : "Submit rating"}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

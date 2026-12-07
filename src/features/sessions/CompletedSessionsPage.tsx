@@ -2,14 +2,26 @@
 
 import { useEffect, useMemo, useState } from "react";
 import NextLink from "next/link";
-import { CheckCircleOutline, HistoryOutlined, PeopleOutline, Search, Star, StarBorderRounded, VideocamOutlined } from "@mui/icons-material";
-import { Alert, Avatar, Box, Button, Grid, InputAdornment, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
+import { CircleCheck, History, Star, UsersRound, Video } from "lucide-react";
 import { SiteFrame } from "@/src/components/AppShell";
 import { SessionRatingDialog } from "@/src/components/SessionRatingDialog";
-import { EmptyState, LoadingState, PageContainer, PageHeader, Panel, RowList, StatCard } from "@/src/components/ui-kit";
+import {
+  EmptyState,
+  LoadingState,
+  Notice,
+  PageContainer,
+  PageHeader,
+  Panel,
+  RowList,
+  SearchInput,
+  SegmentedFilter,
+  StatCard,
+} from "@/src/components/ui-kit";
+import { Avatar, AvatarFallback } from "@/src/components/ui/avatar";
+import { Button } from "@/src/components/ui/button";
+import { cn } from "@/src/lib/utils";
 import { useAuth } from "@/src/features/auth/AuthContext";
 import { appointmentApi, formatApiError, reviewApi } from "@/src/lib/api";
-import { tokens } from "@/src/theme/appTheme";
 import type { BackendAppointment } from "@/src/types/auth";
 
 type HistoryRange = "All time" | "Last 30 days" | "Last 90 days";
@@ -49,55 +61,48 @@ function SessionHistoryRow({
   const mode = appointment.session_mode === "virtual" ? "Virtual" : appointment.location || "In person";
 
   return (
-    <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ alignItems: { sm: "center" } }}>
-      <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", flex: 1, minWidth: 0 }}>
-        <Avatar sx={{ width: 38, height: 38, fontSize: 13 }}>{initials(participantName)}</Avatar>
-        <Box sx={{ minWidth: 0 }}>
-          <Typography variant="body2" sx={{ fontWeight: 600 }} noWrap>
-            {participantName}
-          </Typography>
-          <Typography variant="body2" color="text.secondary" noWrap sx={{ textTransform: isClient ? "capitalize" : "none" }}>
-            {subtitle}
-          </Typography>
-        </Box>
-      </Stack>
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <Avatar className="size-9">
+          <AvatarFallback className="bg-accent text-xs font-semibold text-accent-foreground">{initials(participantName)}</AvatarFallback>
+        </Avatar>
+        <div className="min-w-0 text-sm">
+          <p className="truncate font-semibold">{participantName}</p>
+          <p className={cn("truncate text-muted-foreground", isClient && "capitalize")}>{subtitle}</p>
+        </div>
+      </div>
 
-      <Box sx={{ width: { sm: 200 }, flexShrink: 0, pl: { xs: 6.75, sm: 0 } }}>
-        <Typography variant="body2">{formatDateTime(appointment.completed_at ?? appointment.ends_at)}</Typography>
-        <Typography variant="caption" color="text.secondary">
+      <div className="shrink-0 pl-12 sm:w-52 sm:pl-0">
+        <p className="text-sm">{formatDateTime(appointment.completed_at ?? appointment.ends_at)}</p>
+        <p className="text-xs text-muted-foreground">
           {mode} · {formatFee(appointment.fee_cents, appointment.currency)}
-        </Typography>
-      </Box>
+        </p>
+      </div>
 
-      <Box sx={{ width: { sm: 150 }, flexShrink: 0, display: "flex", justifyContent: { sm: "flex-end" }, pl: { xs: 6.75, sm: 0 } }}>
+      <div className="flex shrink-0 pl-12 sm:w-40 sm:justify-end sm:pl-0">
         {appointment.review ? (
-          <Box sx={{ textAlign: { sm: "right" } }}>
-            <Stack direction="row" spacing={0.25} sx={{ alignItems: "center", justifyContent: { sm: "flex-end" } }}>
-              {Array.from({ length: 5 }, (_, index) =>
-                index < appointment.review!.rating ? (
-                  <Star key={index} sx={{ fontSize: 16, color: "#F5A524" }} />
-                ) : (
-                  <StarBorderRounded key={index} sx={{ fontSize: 16, color: tokens.borderStrong }} />
-                ),
-              )}
-            </Stack>
+          <div className="sm:text-right">
+            <div className="flex items-center gap-0.5 sm:justify-end" aria-label={`Rated ${appointment.review.rating} of 5`}>
+              {Array.from({ length: 5 }, (_, index) => (
+                <Star
+                  key={index}
+                  className={cn("size-4", index < appointment.review!.rating ? "fill-amber-400 text-amber-400" : "text-slate-300")}
+                />
+              ))}
+            </div>
             {appointment.review.comment ? (
-              <Typography variant="caption" color="text.secondary" noWrap sx={{ display: "block", maxWidth: 150 }}>
-                “{appointment.review.comment}”
-              </Typography>
+              <p className="max-w-40 truncate text-xs text-muted-foreground">“{appointment.review.comment}”</p>
             ) : null}
-          </Box>
+          </div>
         ) : isClient ? (
-          <Button size="small" variant="outlined" onClick={() => onRate(appointment)}>
+          <Button size="sm" variant="outline" onClick={() => onRate(appointment)}>
             Rate session
           </Button>
         ) : (
-          <Typography variant="caption" color="text.secondary">
-            Not rated
-          </Typography>
+          <span className="text-xs text-muted-foreground">Not rated</span>
         )}
-      </Box>
-    </Stack>
+      </div>
+    </div>
   );
 }
 
@@ -179,15 +184,15 @@ function CompletedSessionsContent() {
 
   if (!session) {
     return (
-      <PageContainer maxWidth={560}>
+      <PageContainer className="max-w-[560px]">
         <Panel>
           <EmptyState
-            icon={<HistoryOutlined />}
+            icon={<History />}
             title="Sign in to view session history"
             description="Completed sessions are private and only visible inside your secure workspace."
             action={
-              <Button component={NextLink} href="/login" variant="contained">
-                Sign in
+              <Button asChild>
+                <NextLink href="/login">Sign in</NextLink>
               </Button>
             }
           />
@@ -198,8 +203,8 @@ function CompletedSessionsContent() {
 
   if (!supportedRole) {
     return (
-      <PageContainer maxWidth={560}>
-        <Alert severity="info">Completed session history is currently available to clients and professionals.</Alert>
+      <PageContainer className="max-w-[560px]">
+        <Notice severity="info">Completed session history is currently available to clients and professionals.</Notice>
       </PageContainer>
     );
   }
@@ -219,65 +224,39 @@ function CompletedSessionsContent() {
         }
       />
 
-      <Grid container spacing={2}>
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         {[
-          { icon: <CheckCircleOutline />, label: "Completed", value: appointments.length },
-          { icon: <VideocamOutlined />, label: "Virtual sessions", value: virtualCount },
-          { icon: <PeopleOutline />, label: isClient ? "Professionals" : "Clients supported", value: uniqueParticipants },
+          { icon: <CircleCheck />, label: "Completed", value: appointments.length },
+          { icon: <Video />, label: "Virtual sessions", value: virtualCount },
+          { icon: <UsersRound />, label: isClient ? "Professionals" : "Clients supported", value: uniqueParticipants },
           { icon: <Star />, label: isClient ? "Sessions rated" : "Ratings received", value: ratedCount },
         ].map((item) => (
-          <Grid size={{ xs: 6, md: 3 }} key={item.label}>
-            <StatCard icon={item.icon} label={item.label} value={item.value} />
-          </Grid>
+          <StatCard key={item.label} icon={item.icon} label={item.label} value={item.value} />
         ))}
-      </Grid>
+      </div>
 
       <Panel padded={false}>
-        <Stack
-          direction={{ xs: "column", md: "row" }}
-          spacing={1.5}
-          sx={{ p: 2, alignItems: { md: "center" }, justifyContent: "space-between", borderBottom: `1px solid ${tokens.border}` }}
-        >
-          <TextField
+        <div className="flex flex-col justify-between gap-3 border-b p-4 md:flex-row md:items-center">
+          <SearchInput
+            className="w-full md:w-[340px]"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={isClient ? "Search professional or reason" : "Search client or reason"}
-            size="small"
-            sx={{ width: { xs: "100%", md: 340 } }}
-            slotProps={{
-              input: {
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <Search fontSize="small" sx={{ color: tokens.textMuted }} />
-                  </InputAdornment>
-                ),
-              },
-            }}
+            aria-label="Search sessions"
           />
-          <ToggleButtonGroup
-            exclusive
-            size="small"
+          <SegmentedFilter
+            label="Time range"
             value={range}
-            onChange={(_, value: HistoryRange | null) => value && setRange(value)}
-            aria-label="Time range"
-            sx={{
-              "& .MuiToggleButton-root": { textTransform: "none", px: 1.5, fontWeight: 500, color: "text.secondary", borderColor: tokens.borderStrong },
-              "& .Mui-selected": { color: `${tokens.brandDark} !important`, bgcolor: `${tokens.brandSoft} !important`, fontWeight: 600 },
-            }}
-          >
-            {(["All time", "Last 30 days", "Last 90 days"] as HistoryRange[]).map((item) => (
-              <ToggleButton key={item} value={item}>
-                {item}
-              </ToggleButton>
-            ))}
-          </ToggleButtonGroup>
-        </Stack>
+            onChange={setRange}
+            options={(["All time", "Last 30 days", "Last 90 days"] as HistoryRange[]).map((item) => ({ value: item, label: item }))}
+          />
+        </div>
 
-        <Box sx={{ px: { xs: 2, sm: 2.5 }, py: 2 }}>
+        <div className="px-4 py-4 sm:px-5">
           {loadStatus === "loading" ? <LoadingState label="Loading completed sessions…" /> : null}
-          {loadStatus === "error" ? <Alert severity="error">{error}</Alert> : null}
+          {loadStatus === "error" ? <Notice severity="error">{error}</Notice> : null}
           {loadStatus === "ready" && filteredAppointments.length === 0 ? (
-            <EmptyState icon={<HistoryOutlined />} title="No completed sessions found" description="Completed sessions will appear here automatically." />
+            <EmptyState icon={<History />} title="No completed sessions found" description="Completed sessions will appear here automatically." />
           ) : null}
           {filteredAppointments.length > 0 ? (
             <RowList>
@@ -294,7 +273,7 @@ function CompletedSessionsContent() {
               ))}
             </RowList>
           ) : null}
-        </Box>
+        </div>
       </Panel>
 
       <SessionRatingDialog

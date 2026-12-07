@@ -1,8 +1,13 @@
-"use client";
-
+import type * as React from "react";
 import type { ReactNode } from "react";
-import { Box, CircularProgress, Paper, Stack, Typography, type SxProps, type Theme } from "@mui/material";
-import { tokens } from "@/src/theme/appTheme";
+import { CircleAlert, CircleCheck, Info, Search, TriangleAlert, X } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/src/components/ui/alert";
+import { Card } from "@/src/components/ui/card";
+import { Input } from "@/src/components/ui/input";
+import { Label } from "@/src/components/ui/label";
+import { ToggleGroup, ToggleGroupItem } from "@/src/components/ui/toggle-group";
+import { Spinner } from "@/src/components/ui/spinner";
+import { cn } from "@/src/lib/utils";
 
 /* -------------------------------------------------------------------------- */
 /* Status tones                                                               */
@@ -10,41 +15,29 @@ import { tokens } from "@/src/theme/appTheme";
 
 export type Tone = "neutral" | "brand" | "success" | "warning" | "danger" | "info";
 
-export const toneColors: Record<Tone, { fg: string; bg: string; dot: string }> = {
-  neutral: { fg: "#344054", bg: "#F2F4F7", dot: "#98A2B3" },
-  brand: { fg: tokens.brandDark, bg: tokens.brandSoft, dot: tokens.brand },
-  success: { fg: "#067647", bg: "#ECFDF3", dot: "#17B26A" },
-  warning: { fg: "#B54708", bg: "#FFFAEB", dot: "#F79009" },
-  danger: { fg: "#B42318", bg: "#FEF3F2", dot: "#F04438" },
-  info: { fg: "#175CD3", bg: "#EFF8FF", dot: "#2E90FA" },
+/** Tailwind classes per tone: text+background, and the status dot. */
+export const toneClasses: Record<Tone, { soft: string; dot: string }> = {
+  neutral: { soft: "bg-muted text-slate-700", dot: "bg-slate-400" },
+  brand: { soft: "bg-accent text-accent-foreground", dot: "bg-primary" },
+  success: { soft: "bg-success-soft text-success", dot: "bg-emerald-500" },
+  warning: { soft: "bg-warning-soft text-warning", dot: "bg-amber-500" },
+  danger: { soft: "bg-danger-soft text-red-700", dot: "bg-red-500" },
+  info: { soft: "bg-info-soft text-info", dot: "bg-blue-500" },
 };
 
-export function StatusPill({ tone = "neutral", label, sx }: { tone?: Tone; label: ReactNode; sx?: SxProps<Theme> }) {
-  const colors = toneColors[tone];
+export function StatusPill({ tone = "neutral", label, className }: { tone?: Tone; label: ReactNode; className?: string }) {
+  const colors = toneClasses[tone];
   return (
-    <Box
-      component="span"
-      sx={[
-        {
-          display: "inline-flex",
-          alignItems: "center",
-          gap: 0.75,
-          px: 1,
-          py: 0.25,
-          borderRadius: 999,
-          fontSize: 12,
-          fontWeight: 500,
-          lineHeight: 1.6,
-          whiteSpace: "nowrap",
-          color: colors.fg,
-          bgcolor: colors.bg,
-        },
-        ...(Array.isArray(sx) ? sx : [sx]),
-      ]}
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium leading-5",
+        colors.soft,
+        className,
+      )}
     >
-      <Box component="span" sx={{ width: 6, height: 6, borderRadius: "50%", bgcolor: colors.dot, flexShrink: 0 }} />
+      <span className={cn("size-1.5 shrink-0 rounded-full", colors.dot)} />
       {label}
-    </Box>
+    </span>
   );
 }
 
@@ -52,11 +45,11 @@ export function StatusPill({ tone = "neutral", label, sx }: { tone?: Tone; label
 /* Layout                                                                     */
 /* -------------------------------------------------------------------------- */
 
-export function PageContainer({ children, maxWidth = 1200 }: { children: ReactNode; maxWidth?: number }) {
+export function PageContainer({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <Box sx={{ width: "100%", maxWidth, mx: "auto", px: { xs: 2, sm: 3, md: 4 }, py: { xs: 3, md: 4 } }}>
-      <Stack spacing={{ xs: 3, md: 4 }}>{children}</Stack>
-    </Box>
+    <div className={cn("mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-4 py-6 sm:px-6 md:gap-8 md:px-8 md:py-8", className)}>
+      {children}
+    </div>
   );
 }
 
@@ -72,32 +65,14 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <Stack
-      direction={{ xs: "column", md: "row" }}
-      spacing={2}
-      sx={{ justifyContent: "space-between", alignItems: { xs: "flex-start", md: "flex-end" } }}
-    >
-      <Box sx={{ minWidth: 0 }}>
-        {eyebrow ? (
-          <Typography variant="body2" sx={{ color: "text.secondary", mb: 0.5 }}>
-            {eyebrow}
-          </Typography>
-        ) : null}
-        <Typography component="h1" variant="h3" sx={{ overflowWrap: "anywhere" }}>
-          {title}
-        </Typography>
-        {description ? (
-          <Typography color="text.secondary" sx={{ mt: 0.75, maxWidth: 640 }}>
-            {description}
-          </Typography>
-        ) : null}
-      </Box>
-      {actions ? (
-        <Stack direction="row" spacing={1} sx={{ flexShrink: 0, flexWrap: "wrap", rowGap: 1 }}>
-          {actions}
-        </Stack>
-      ) : null}
-    </Stack>
+    <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+      <div className="min-w-0">
+        {eyebrow ? <p className="mb-1 text-sm text-muted-foreground">{eyebrow}</p> : null}
+        <h1 className="text-2xl font-semibold break-words md:text-[28px] md:leading-9">{title}</h1>
+        {description ? <p className="mt-1.5 max-w-2xl text-muted-foreground">{description}</p> : null}
+      </div>
+      {actions ? <div className="flex shrink-0 flex-wrap gap-2">{actions}</div> : null}
+    </div>
   );
 }
 
@@ -108,7 +83,7 @@ export function Panel({
   children,
   id,
   padded = true,
-  sx,
+  className,
 }: {
   title?: ReactNode;
   description?: ReactNode;
@@ -116,36 +91,24 @@ export function Panel({
   children?: ReactNode;
   id?: string;
   padded?: boolean;
-  sx?: SxProps<Theme>;
+  className?: string;
 }) {
   const hasHeader = Boolean(title || action);
   return (
-    <Paper
-      id={id}
-      variant="outlined"
-      sx={[{ overflow: "hidden", scrollMarginTop: 88, boxShadow: tokens.shadowSm }, ...(Array.isArray(sx) ? sx : [sx])]}
-    >
+    <Card id={id} className={cn("gap-0 overflow-hidden py-0 shadow-xs scroll-mt-24", className)}>
       {hasHeader ? (
-        <Stack
-          direction="row"
-          spacing={2}
-          sx={{ px: { xs: 2, sm: 2.5 }, pt: 2.25, pb: padded ? 0 : 2, justifyContent: "space-between", alignItems: "flex-start" }}
-        >
-          <Box sx={{ minWidth: 0 }}>
-            {title ? <Typography variant="h5" component="h2">{title}</Typography> : null}
-            {description ? (
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
-                {description}
-              </Typography>
-            ) : null}
-          </Box>
-          {action ? <Box sx={{ flexShrink: 0 }}>{action}</Box> : null}
-        </Stack>
+        <div className={cn("flex items-start justify-between gap-4 px-4 pt-[18px] sm:px-5", padded ? "pb-0" : "pb-4")}>
+          <div className="min-w-0">
+            {title ? <h2 className="text-base font-semibold">{title}</h2> : null}
+            {description ? <p className="mt-0.5 text-sm text-muted-foreground">{description}</p> : null}
+          </div>
+          {action ? <div className="shrink-0">{action}</div> : null}
+        </div>
       ) : null}
       {children ? (
-        <Box sx={padded ? { px: { xs: 2, sm: 2.5 }, pt: hasHeader ? 2 : 2.25, pb: 2.25 } : undefined}>{children}</Box>
+        <div className={padded ? cn("px-4 pb-[18px] sm:px-5", hasHeader ? "pt-4" : "pt-[18px]") : undefined}>{children}</div>
       ) : null}
-    </Paper>
+    </Card>
   );
 }
 
@@ -166,77 +129,60 @@ export function StatCard({
   icon?: ReactNode;
   onClick?: () => void;
 }) {
+  const Comp = onClick ? "button" : "div";
   return (
-    <Paper
-      variant="outlined"
-      component={onClick ? "button" : "div"}
+    <Comp
+      type={onClick ? "button" : undefined}
       onClick={onClick}
-      sx={{
-        width: "100%",
-        height: "100%",
-        p: 2.25,
-        textAlign: "left",
-        font: "inherit",
-        color: "inherit",
-        cursor: onClick ? "pointer" : "default",
-        boxShadow: tokens.shadowSm,
-        transition: "border-color 120ms ease",
-        "&:hover": onClick ? { borderColor: tokens.borderStrong } : undefined,
-        "&:focus-visible": { outline: `2px solid ${tokens.brand}`, outlineOffset: 2 },
-      }}
+      className={cn(
+        "flex h-full w-full flex-col rounded-xl border bg-card p-[18px] text-left shadow-xs transition-colors",
+        onClick && "hover:border-input focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+      )}
     >
-      <Stack direction="row" spacing={1} sx={{ alignItems: "center", color: "text.secondary" }}>
-        {icon ? <Box sx={{ display: "flex", color: tokens.textMuted, "& svg": { fontSize: 18 } }}>{icon}</Box> : null}
-        <Typography variant="body2" sx={{ fontWeight: 500 }} noWrap>
-          {label}
-        </Typography>
-      </Stack>
-      <Typography sx={{ mt: 1.25, fontSize: 26, fontWeight: 600, lineHeight: 1.15, letterSpacing: "-0.02em", fontVariantNumeric: "tabular-nums" }}>
-        {value}
-      </Typography>
-      {hint ? (
-        <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
-          {hint}
-        </Typography>
-      ) : null}
-    </Paper>
+      <div className="flex items-center gap-2 text-muted-foreground">
+        {icon ? <span className="flex text-slate-400 [&_svg]:size-[18px]">{icon}</span> : null}
+        <span className="truncate text-sm font-medium">{label}</span>
+      </div>
+      <div className="mt-2.5 text-[26px] font-semibold leading-tight tracking-tight tabular-nums">{value}</div>
+      {hint ? <div className="mt-1 text-xs text-muted-foreground">{hint}</div> : null}
+    </Comp>
   );
 }
 
 export function KeyValue({ label, value, icon }: { label: string; value?: ReactNode; icon?: ReactNode }) {
   return (
-    <Stack direction="row" spacing={1.5} sx={{ minWidth: 0, alignItems: "flex-start" }}>
-      {icon ? <Box sx={{ display: "flex", color: tokens.textMuted, pt: 0.25, "& svg": { fontSize: 18 } }}>{icon}</Box> : null}
-      <Box sx={{ minWidth: 0 }}>
-        <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
-          {label}
-        </Typography>
-        <Typography variant="body2" sx={{ fontWeight: 500, color: "text.primary", overflowWrap: "anywhere" }}>
-          {value || "Not provided"}
-        </Typography>
-      </Box>
-    </Stack>
+    <div className="flex min-w-0 items-start gap-3">
+      {icon ? <span className="flex pt-0.5 text-slate-400 [&_svg]:size-[18px]">{icon}</span> : null}
+      <div className="min-w-0">
+        <div className="text-xs text-muted-foreground">{label}</div>
+        <div className="text-sm font-medium break-words">{value || "Not provided"}</div>
+      </div>
+    </div>
   );
 }
 
-export function IconBadge({ children, tone = "brand", size = 36 }: { children: ReactNode; tone?: Tone; size?: number }) {
-  const colors = toneColors[tone];
+const iconBadgeSizes = {
+  sm: "size-8 [&_svg]:size-4",
+  md: "size-9 [&_svg]:size-[18px]",
+  lg: "size-10 [&_svg]:size-5",
+  xl: "size-12 [&_svg]:size-6",
+};
+
+export function IconBadge({
+  children,
+  tone = "brand",
+  size = "md",
+  className,
+}: {
+  children: ReactNode;
+  tone?: Tone;
+  size?: keyof typeof iconBadgeSizes;
+  className?: string;
+}) {
   return (
-    <Box
-      sx={{
-        width: size,
-        height: size,
-        flexShrink: 0,
-        display: "grid",
-        placeItems: "center",
-        borderRadius: 2,
-        color: colors.fg,
-        bgcolor: colors.bg,
-        "& svg": { fontSize: Math.round(size * 0.5) },
-      }}
-    >
+    <span className={cn("grid shrink-0 place-items-center rounded-lg", toneClasses[tone].soft, iconBadgeSizes[size], className)}>
       {children}
-    </Box>
+    </span>
   );
 }
 
@@ -258,58 +204,162 @@ export function EmptyState({
   compact?: boolean;
 }) {
   return (
-    <Stack spacing={1} sx={{ alignItems: "center", textAlign: "center", py: compact ? 3 : 5, px: 2 }}>
+    <div className={cn("flex flex-col items-center gap-2 px-4 text-center", compact ? "py-6" : "py-10")}>
       {icon ? (
-        <Box sx={{ mb: 0.5 }}>
-          <IconBadge tone="neutral" size={40}>
-            {icon}
-          </IconBadge>
-        </Box>
+        <IconBadge tone="neutral" size="lg" className="mb-1">
+          {icon}
+        </IconBadge>
       ) : null}
-      <Typography variant="subtitle2">{title}</Typography>
-      {description ? (
-        <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 380 }}>
-          {description}
-        </Typography>
-      ) : null}
-      {action ? <Box sx={{ pt: 1 }}>{action}</Box> : null}
-    </Stack>
+      <p className="text-sm font-semibold">{title}</p>
+      {description ? <p className="max-w-sm text-sm text-muted-foreground">{description}</p> : null}
+      {action ? <div className="pt-2">{action}</div> : null}
+    </div>
   );
 }
 
 export function LoadingState({ label, fullPage = false }: { label: string; fullPage?: boolean }) {
   return (
-    <Stack
-      direction={fullPage ? "column" : "row"}
-      spacing={1.5}
-      sx={{
-        alignItems: "center",
-        justifyContent: "center",
-        color: "text.secondary",
-        py: fullPage ? 0 : 4,
-        minHeight: fullPage ? "100dvh" : undefined,
-      }}
+    <div
+      role="status"
+      className={cn(
+        "flex items-center justify-center gap-3 text-sm text-muted-foreground",
+        fullPage ? "min-h-dvh flex-col" : "py-8",
+      )}
     >
-      <CircularProgress size={fullPage ? 26 : 18} thickness={5} />
-      <Typography variant="body2" color="text.secondary">
-        {label}
-      </Typography>
-    </Stack>
+      <Spinner className={cn("text-primary", fullPage ? "size-6" : "size-4")} />
+      {label}
+    </div>
   );
 }
 
 /** A list row container with consistent spacing and dividers. */
 export function RowList({ children }: { children: ReactNode }) {
   return (
-    <Box
-      sx={{
-        "& > *": { py: 1.75 },
-        "& > * + *": { borderTop: `1px solid ${tokens.border}` },
-        "& > *:first-of-type": { pt: 0.5 },
-        "& > *:last-of-type": { pb: 0.25 },
-      }}
+    <div className="divide-y [&>*]:py-3.5 [&>*:first-child]:pt-1 [&>*:last-child]:pb-0.5">{children}</div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Notices (inline alerts)                                                    */
+/* -------------------------------------------------------------------------- */
+
+export type Severity = "error" | "success" | "warning" | "info";
+
+const severityStyles: Record<Severity, { className: string; icon: ReactNode }> = {
+  error: { className: "border-red-200 bg-danger-soft text-red-800 [&>svg]:text-red-600", icon: <CircleAlert /> },
+  success: { className: "border-emerald-200 bg-success-soft text-emerald-800 [&>svg]:text-success", icon: <CircleCheck /> },
+  warning: { className: "border-amber-200 bg-warning-soft text-amber-900 [&>svg]:text-warning", icon: <TriangleAlert /> },
+  info: { className: "border-blue-200 bg-info-soft text-blue-900 [&>svg]:text-info", icon: <Info /> },
+};
+
+export function Notice({
+  severity = "info",
+  title,
+  children,
+  action,
+  onDismiss,
+  className,
+}: {
+  severity?: Severity;
+  title?: ReactNode;
+  children?: ReactNode;
+  action?: ReactNode;
+  onDismiss?: () => void;
+  className?: string;
+}) {
+  const style = severityStyles[severity];
+  return (
+    <Alert role={severity === "error" ? "alert" : "status"} className={cn(style.className, onDismiss && "pr-10", className)}>
+      {onDismiss ? (
+        <button
+          type="button"
+          aria-label="Dismiss"
+          onClick={onDismiss}
+          className="absolute top-2.5 right-2.5 rounded-sm p-0.5 opacity-60 outline-none hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <X className="size-4" />
+        </button>
+      ) : null}
+      {style.icon}
+      {title ? <AlertTitle>{title}</AlertTitle> : null}
+      {children ? <AlertDescription className="text-current/90">{children}</AlertDescription> : null}
+      {action ? <div className="col-start-2 mt-2">{action}</div> : null}
+    </Alert>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Filters                                                                    */
+/* -------------------------------------------------------------------------- */
+
+export function SearchInput({ className, ...props }: Omit<React.ComponentProps<typeof Input>, "type">) {
+  return (
+    <div className={cn("relative", className)}>
+      <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
+      <Input type="search" className="pl-9" {...props} />
+    </div>
+  );
+}
+
+/** Single-choice segmented filter. */
+export function SegmentedFilter<T extends string>({
+  value,
+  onChange,
+  options,
+  label,
+  className,
+}: {
+  value: T;
+  onChange: (value: T) => void;
+  options: ReadonlyArray<{ value: T; label: ReactNode }>;
+  label: string;
+  className?: string;
+}) {
+  return (
+    <ToggleGroup
+      type="single"
+      variant="outline"
+      value={value}
+      onValueChange={(next) => next && onChange(next as T)}
+      aria-label={label}
+      className={cn("shrink-0", className)}
     >
+      {options.map((option) => (
+        <ToggleGroupItem
+          key={option.value}
+          value={option.value}
+          className="px-3 whitespace-nowrap text-muted-foreground data-[state=on]:bg-accent data-[state=on]:font-semibold data-[state=on]:text-accent-foreground"
+        >
+          {option.label}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Forms                                                                      */
+/* -------------------------------------------------------------------------- */
+
+/** A label, a control and an optional hint, stacked. */
+export function FormField({
+  id,
+  label,
+  hint,
+  className,
+  children,
+}: {
+  id: string;
+  label: string;
+  hint?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={cn("grid content-start gap-1.5", className)}>
+      <Label htmlFor={id}>{label}</Label>
       {children}
-    </Box>
+      {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+    </div>
   );
 }

@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import NextLink from "next/link";
-import { ArrowBack, ArrowForward, CheckRounded, SelfImprovementOutlined } from "@mui/icons-material";
-import { Alert, Box, Button, LinearProgress, Paper, Stack, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
+import { ArrowLeft, ArrowRight, Check, Sparkles } from "lucide-react";
 import { SiteFrame } from "@/src/components/AppShell";
-import { IconBadge, PageContainer } from "@/src/components/ui-kit";
-import { tokens } from "@/src/theme/appTheme";
+import { IconBadge, Notice, PageContainer, SegmentedFilter } from "@/src/components/ui-kit";
+import { Button } from "@/src/components/ui/button";
+import { Progress } from "@/src/components/ui/progress";
+import { cn } from "@/src/lib/utils";
 
 type ScreeningToolKey = "mood" | "anxiety";
 
@@ -159,88 +160,63 @@ function ScreeningQuestionnaire() {
   const otherTool = activeTool.key === "mood" ? "anxiety" : "mood";
 
   return (
-    <Stack spacing={3}>
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ justifyContent: "space-between", alignItems: { sm: "center" } }}>
-        <Box>
-          <Typography component="h1" variant="h3">
-            Guided check-in
-          </Typography>
-          <Typography color="text.secondary" sx={{ mt: 0.5 }}>
-            One question at a time. About 2 minutes.
-          </Typography>
-        </Box>
-        <ToggleButtonGroup
-          exclusive
-          size="small"
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <h1 className="text-2xl font-semibold md:text-[28px] md:leading-9">Guided check-in</h1>
+          <p className="mt-1 text-muted-foreground">One question at a time. About 2 minutes.</p>
+        </div>
+        <SegmentedFilter
+          label="Choose a check-in"
           value={activeTool.key}
-          onChange={(_, value: ScreeningToolKey | null) => value && selectTool(value)}
-          aria-label="Choose a check-in"
-          sx={{
-            bgcolor: tokens.surface,
-            "& .MuiToggleButton-root": { textTransform: "none", px: 2, fontWeight: 500, color: "text.secondary", borderColor: tokens.borderStrong },
-            "& .Mui-selected": { color: `${tokens.brandDark} !important`, bgcolor: `${tokens.brandSoft} !important`, fontWeight: 600 },
-          }}
-        >
-          {screeningTools.map((tool) => (
-            <ToggleButton key={tool.key} value={tool.key}>
-              {tool.title}
-            </ToggleButton>
-          ))}
-        </ToggleButtonGroup>
-      </Stack>
+          onChange={selectTool}
+          options={screeningTools.map((tool) => ({ value: tool.key, label: tool.title }))}
+          className="bg-card"
+        />
+      </div>
 
-      <Box>
-        <Stack direction="row" sx={{ justifyContent: "space-between", mb: 1 }}>
-          <Typography variant="body2" color="text.secondary">
-            {showResults ? "Check-in complete" : `Question ${currentQuestionIndex + 1} of ${activeTool.questions.length}`}
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ fontVariantNumeric: "tabular-nums" }}>
-            {Math.round(progress)}%
-          </Typography>
-        </Stack>
-        <LinearProgress variant="determinate" value={progress} />
-      </Box>
+      <div>
+        <div className="mb-2 flex justify-between text-sm text-muted-foreground">
+          <span>{showResults ? "Check-in complete" : `Question ${currentQuestionIndex + 1} of ${activeTool.questions.length}`}</span>
+          <span className="tabular-nums">{Math.round(progress)}%</span>
+        </div>
+        <Progress value={progress} className="h-1.5 bg-slate-100" />
+      </div>
 
-      <Paper variant="outlined" sx={{ p: { xs: 2.5, sm: 4 }, boxShadow: tokens.shadowSm }}>
+      <div className="rounded-xl border bg-card p-5 shadow-xs sm:p-8">
         {showResults ? (
-          <Stack spacing={3}>
-            <Box>
-              <Typography variant="overline" sx={{ color: "text.secondary" }}>
-                Your {activeTool.title.toLowerCase()} result
-              </Typography>
-              <Typography variant="h3" sx={{ mt: 0.5 }}>
-                {summary.label.charAt(0).toUpperCase() + summary.label.slice(1)}
-              </Typography>
-              <Typography color="text.secondary" sx={{ mt: 1 }}>
+          <div className="flex flex-col gap-6">
+            <div>
+              <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Your {activeTool.title.toLowerCase()} result</p>
+              <h2 className="mt-1 text-2xl font-semibold">{summary.label.charAt(0).toUpperCase() + summary.label.slice(1)}</h2>
+              <p className="mt-2 text-muted-foreground">
                 You scored {summary.score} out of {summary.maxScore}. This is a starting point for a conversation, not a clinical diagnosis.
-              </Typography>
-            </Box>
-            <Box>
-              <LinearProgress
-                variant="determinate"
+              </p>
+            </div>
+            <div>
+              <Progress
                 value={summary.maxScore ? (summary.score / summary.maxScore) * 100 : 0}
-                color={summary.selfHarmResponse > 0 ? "error" : "primary"}
-                sx={{ height: 8 }}
+                className={cn("h-2 bg-slate-100", summary.selfHarmResponse > 0 && "[&>[data-slot=progress-indicator]]:bg-destructive")}
               />
-              <Stack direction="row" sx={{ justifyContent: "space-between", mt: 0.75 }}>
-                <Typography variant="caption" color="text.secondary">Minimal</Typography>
-                <Typography variant="caption" color="text.secondary">Severe</Typography>
-              </Stack>
-            </Box>
+              <div className="mt-1.5 flex justify-between text-xs text-muted-foreground">
+                <span>Minimal</span>
+                <span>Severe</span>
+              </div>
+            </div>
             {summary.selfHarmResponse > 0 ? (
-              <Alert severity="error">
+              <Notice severity="error">
                 You marked thoughts of self-harm. Please seek urgent support now, contact local emergency services, or reach someone you trust immediately.
-              </Alert>
+              </Notice>
             ) : null}
-            <Stack direction={{ xs: "column", sm: "row" }} spacing={1.25}>
-              <Button variant="contained" component={NextLink} href="/doctors">
-                Talk to a professional
+            <div className="flex flex-col gap-2.5 sm:flex-row">
+              <Button asChild>
+                <NextLink href="/doctors">Talk to a professional</NextLink>
               </Button>
-              <Button variant="outlined" onClick={() => selectTool(otherTool)}>
+              <Button variant="outline" onClick={() => selectTool(otherTool)}>
                 Try the {otherTool} check
               </Button>
               <Button
-                color="inherit"
+                variant="ghost"
                 onClick={() => {
                   setShowResults(false);
                   setCurrentQuestionIndex(0);
@@ -248,100 +224,71 @@ function ScreeningQuestionnaire() {
               >
                 Review answers
               </Button>
-            </Stack>
-          </Stack>
+            </div>
+          </div>
         ) : (
-          <Stack spacing={3}>
-            <Box>
-              <Typography variant="body2" color="text.secondary">
-                Over the last 2 weeks, how often have you been bothered by:
-              </Typography>
-              <Typography variant="h4" sx={{ mt: 1, fontSize: { xs: "1.2rem", sm: "1.375rem" } }}>
-                {currentQuestion.text}
-              </Typography>
-            </Box>
+          <div className="flex flex-col gap-6">
+            <div>
+              <p className="text-sm text-muted-foreground">Over the last 2 weeks, how often have you been bothered by:</p>
+              <h2 className="mt-2 text-xl font-semibold sm:text-[22px]">{currentQuestion.text}</h2>
+            </div>
 
-            <Stack spacing={1} role="radiogroup" aria-label={currentQuestion.text}>
+            <div role="radiogroup" aria-label={currentQuestion.text} className="flex flex-col gap-2">
               {screeningOptions.map((option) => {
                 const selected = currentResponse === option.value;
                 return (
-                  <Box
+                  <button
                     key={option.value}
-                    component="button"
                     type="button"
                     role="radio"
                     aria-checked={selected}
                     onClick={() => setResponse(currentQuestion.id, option.value)}
-                    sx={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 1.5,
-                      width: "100%",
-                      px: 2,
-                      py: 1.5,
-                      font: "inherit",
-                      fontSize: 15,
-                      fontWeight: selected ? 600 : 400,
-                      textAlign: "left",
-                      cursor: "pointer",
-                      borderRadius: 2,
-                      color: "text.primary",
-                      bgcolor: selected ? tokens.brandSoft : tokens.surface,
-                      border: `1px solid ${selected ? tokens.brand : tokens.borderStrong}`,
-                      transition: "border-color 120ms ease, background-color 120ms ease",
-                      "&:hover": { borderColor: selected ? tokens.brand : "#98A2B3" },
-                      "&:focus-visible": { outline: `2px solid ${tokens.brand}`, outlineOffset: 2 },
-                    }}
+                    className={cn(
+                      "flex w-full items-center gap-3 rounded-lg border px-4 py-3 text-left text-[15px] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                      selected ? "border-primary bg-accent font-semibold" : "border-input bg-card hover:border-slate-400",
+                    )}
                   >
-                    <Box
-                      component="span"
-                      sx={{
-                        width: 18,
-                        height: 18,
-                        flexShrink: 0,
-                        borderRadius: "50%",
-                        display: "grid",
-                        placeItems: "center",
-                        border: selected ? 0 : `1.5px solid ${tokens.borderStrong}`,
-                        bgcolor: selected ? tokens.brand : "transparent",
-                        color: "white",
-                      }}
+                    <span
+                      className={cn(
+                        "grid size-[18px] shrink-0 place-items-center rounded-full text-white",
+                        selected ? "bg-primary" : "border-[1.5px] border-input",
+                      )}
                     >
-                      {selected ? <CheckRounded sx={{ fontSize: 13 }} /> : null}
-                    </Box>
+                      {selected ? <Check className="size-3" strokeWidth={3} /> : null}
+                    </span>
                     {option.label}
-                  </Box>
+                  </button>
                 );
               })}
-            </Stack>
+            </div>
 
             {currentQuestion.id === "mood-harm" && currentResponse !== undefined && currentResponse > 0 ? (
-              <Alert severity="error">
+              <Notice severity="error">
                 Please seek urgent support now, contact local emergency services, or reach someone you trust immediately.
-              </Alert>
+              </Notice>
             ) : null}
 
-            <Stack direction="row" spacing={1.25} sx={{ justifyContent: "space-between", alignItems: "center", pt: 1, borderTop: `1px solid ${tokens.border}` }}>
-              <Button color="inherit" startIcon={<ArrowBack />} disabled={currentQuestionIndex === 0} onClick={goBack} sx={{ mt: 2 }}>
+            <div className="flex items-center justify-between gap-2.5 border-t pt-4">
+              <Button variant="ghost" disabled={currentQuestionIndex === 0} onClick={goBack}>
+                <ArrowLeft />
                 Back
               </Button>
-              <Button variant="contained" endIcon={<ArrowForward />} disabled={currentResponse === undefined} onClick={goNext} sx={{ mt: 2 }}>
+              <Button disabled={currentResponse === undefined} onClick={goNext}>
                 {currentQuestionIndex === activeTool.questions.length - 1 ? "See my result" : "Next"}
+                <ArrowRight />
               </Button>
-            </Stack>
-          </Stack>
+            </div>
+          </div>
         )}
-      </Paper>
+      </div>
 
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ justifyContent: "space-between", alignItems: { sm: "center" } }}>
-        <Typography variant="caption" color="text.secondary" sx={{ maxWidth: 520 }}>
-          {crisisNote}
-        </Typography>
-        <Button size="small" color="inherit" onClick={resetActiveTool}>
+      <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+        <p className="max-w-[520px] text-xs text-muted-foreground">{crisisNote}</p>
+        <Button size="sm" variant="ghost" onClick={resetActiveTool}>
           Start over
         </Button>
-      </Stack>
-    </Stack>
+      </div>
+    </div>
   );
 }
 
@@ -349,34 +296,29 @@ function VirtualCareContent() {
   const [started, setStarted] = useState(false);
 
   return (
-    <PageContainer maxWidth={760}>
+    <PageContainer className="max-w-[760px]">
       {started ? (
         <ScreeningQuestionnaire />
       ) : (
-        <Paper variant="outlined" sx={{ p: { xs: 3, sm: 6 }, textAlign: "center", boxShadow: tokens.shadowSm, mt: { md: 4 } }}>
-          <Stack spacing={2.5} sx={{ alignItems: "center", maxWidth: 480, mx: "auto" }}>
-            <IconBadge size={48}>
-              <SelfImprovementOutlined />
+        <div className="rounded-xl border bg-card p-6 text-center shadow-xs sm:p-12 md:mt-8">
+          <div className="mx-auto flex max-w-[480px] flex-col items-center gap-5">
+            <IconBadge size="xl">
+              <Sparkles />
             </IconBadge>
-            <Box>
-              <Typography component="h1" variant="h2" sx={{ fontSize: { xs: "1.625rem", sm: "2rem" } }}>
-                Take a moment to check in
-              </Typography>
-              <Typography color="text.secondary" sx={{ mt: 1.5 }}>
+            <div>
+              <h1 className="text-[26px] font-semibold sm:text-[32px]">Take a moment to check in</h1>
+              <p className="mt-3 text-muted-foreground">
                 Answer a few short questions about how you have been feeling. Your answers help you understand your symptoms and consider the right next step.
-              </Typography>
-            </Box>
-            <Button variant="contained" size="large" endIcon={<ArrowForward />} onClick={() => setStarted(true)}>
+              </p>
+            </div>
+            <Button size="lg" onClick={() => setStarted(true)}>
               Start check-in
+              <ArrowRight />
             </Button>
-            <Typography variant="caption" color="text.secondary">
-              Takes about 2 minutes · Your answers are not stored
-            </Typography>
-            <Typography variant="caption" color="text.secondary" sx={{ pt: 2, borderTop: `1px solid ${tokens.border}` }}>
-              {crisisNote}
-            </Typography>
-          </Stack>
-        </Paper>
+            <p className="text-xs text-muted-foreground">Takes about 2 minutes · Your answers are not stored</p>
+            <p className="border-t pt-4 text-xs text-muted-foreground">{crisisNote}</p>
+          </div>
+        </div>
       )}
     </PageContainer>
   );
