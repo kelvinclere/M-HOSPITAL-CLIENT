@@ -132,7 +132,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Avatar>
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-semibold leading-tight">{user.full_name}</div>
-            <div className="truncate text-xs text-muted-foreground">{roleLabels[dashboardRole]}</div>
+            <div className="truncate text-xs text-muted-foreground">{user.role === "super_admin" ? "Super admin" : roleLabels[dashboardRole]}</div>
           </div>
           <Tooltip>
             <TooltipTrigger asChild>

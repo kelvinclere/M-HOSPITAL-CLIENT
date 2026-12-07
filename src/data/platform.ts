@@ -152,24 +152,6 @@ export const professionalWorkspace: WorkspaceItem[] = [
   },
 ];
 
-export const adminWorkspace: WorkspaceItem[] = [
-  {
-    title: "Verification queue",
-    description: "Review professional license, licensing body, documents, and notes.",
-    meta: "12 pending",
-  },
-  {
-    title: "User moderation",
-    description: "Search by role, status, or email, then update account status.",
-    meta: "4 suspended",
-  },
-  {
-    title: "Emergency resources",
-    description: "Maintain active crisis contacts and ordering per country.",
-    meta: "KE active",
-  },
-];
-
 export const notifications: WorkspaceItem[] = [
   {
     title: "Appointment confirmed",

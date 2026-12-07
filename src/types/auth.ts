@@ -161,6 +161,13 @@ export type DashboardOrganizationSummary = {
   managers: number;
 };
 
+export type AdminActivityEvent = {
+  kind: "user_joined" | "verification_requested" | "payment_received" | "session_completed";
+  title: string;
+  detail: string;
+  at: string;
+};
+
 export type BackendDashboardSummary = {
   role: BackendRole;
   generated_at: string;
@@ -190,6 +197,10 @@ export type BackendDashboardSummary = {
   professionals_pending_verification?: number;
   payment_volume_cents?: number;
   platform_revenue_cents?: number;
+  appointments_by_status?: Partial<Record<BackendAppointmentStatus, number>>;
+  professionals_by_status?: Record<string, number>;
+  monthly_appointments?: { month: string; count: number }[];
+  recent_activity?: AdminActivityEvent[];
   organizations?: DashboardOrganizationSummary[];
   total_members?: number;
   total_managers?: number;
